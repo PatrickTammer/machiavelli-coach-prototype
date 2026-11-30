@@ -118,7 +118,7 @@
     .step-label { font-size: 11px; color: #7d8a84; margin-right: 4px; }
     .lesson-card { padding: clamp(22px,4vw,34px); background: white; border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
     .explainer-wrap { background: #101716; border-radius: 18px; overflow: hidden; margin: 20px 0 24px; box-shadow: 0 8px 24px rgba(20,40,35,.12); }
-    .explainer-wrap video { display: block; width: 100%; max-height: min(62vh, 620px); background: #101716; }
+    .explainer-wrap iframe { display: block; width: 100%; height: min(62vh, 620px); min-height: 300px; border: 0; background: #101716; }
     .explainer-caption { color: #e8f1ec; padding: 12px 16px; font-size: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .lesson-card .principle { display: flex; gap: 14px; align-items: flex-start; padding: 17px; border-radius: 15px; background: #f1f6f3; margin: 18px 0; }
     .principle .quote-mark { color: var(--green); font-size: 24px; line-height: 1; }
@@ -319,7 +319,7 @@
           <div class="flow-wrap">
             <button class="back-btn" data-go="path">Back to learning path</button>
             <div class="flow-title"><p class="eyebrow">Module M1 · Section F1.1</p><h1>Power flows to whoever reduces uncertainty.</h1><p>In any group, the person who makes the future feel more predictable can gain influence, regardless of rank.</p></div>
-            <div class="explainer-wrap"><video id="lesson-video" controls playsinline preload="metadata"><source src="https://drive.google.com/uc?export=download&amp;id=1-JorXUXMnPnp4urFXdZ_g5ZSQe9ifoHm" type="video/mp4" /><source src="./assets/Nature_of_Power.mp4" type="video/mp4" />Your browser does not support embedded video. <a href="https://drive.google.com/file/d/1-JorXUXMnPnp4urFXdZ_g5ZSQe9ifoHm/view">Open the explainer video</a>.</video><div class="explainer-caption"><span>Week 1 explainer · The Nature of Power</span><span>NotebookLM video</span></div></div>
+            <div class="explainer-wrap"><iframe id="lesson-video" title="Week 1 explainer: The Nature of Power" data-src="https://drive.google.com/file/d/1-JorXUXMnPnp4urFXdZ_g5ZSQe9ifoHm/preview?autoplay=1" allow="autoplay; encrypted-media; fullscreen" allowfullscreen loading="lazy"></iframe><div class="explainer-caption"><span>Week 1 explainer · The Nature of Power</span><a href="https://drive.google.com/file/d/1-JorXUXMnPnp4urFXdZ_g5ZSQe9ifoHm/view" target="_blank" rel="noopener">Open video in Drive ↗</a></div></div>
             <div class="stepper"><span class="step-dot active" id="lesson-dot-1">1</span><span class="step-label">Learn</span><span class="step-line"></span><span class="step-dot" id="lesson-dot-2">2</span><span class="step-label">Choose a move</span><span class="step-line"></span><span class="step-dot" id="lesson-dot-3">3</span><span class="step-label">Commit</span></div>
             <div class="lesson-card" id="lesson-stage">
               <p class="eyebrow">The key idea</p>
@@ -393,8 +393,8 @@
       crumb.textContent = labels[name] || 'Your coaching space';
       const lessonVideo = document.getElementById('lesson-video');
       if (lessonVideo) {
-        if (name === 'lesson') lessonVideo.play().catch(() => {});
-        else lessonVideo.pause();
+        if (name === 'lesson') lessonVideo.src = lessonVideo.dataset.src;
+        else lessonVideo.src = '';
       }
       window.scrollTo({top:0,behavior:'smooth'});
     }
