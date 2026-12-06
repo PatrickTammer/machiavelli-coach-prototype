@@ -1,0 +1,29 @@
+# Supabase beta setup
+
+This prototype uses Supabase Auth for email/password accounts and Postgres for private journal widgets.
+
+## 1. Create the Supabase project
+
+Create a Supabase project in a US region. Keep the database password in your password manager; it is not used by this browser app.
+
+## 2. Create the journal table
+
+In the Supabase dashboard, open **SQL Editor**, create a query, paste the contents of [schema.sql](./schema.sql), and run it. The migration enables row-level security and limits each account to its own rows.
+
+## 3. Configure email sign-in
+
+In **Authentication → Providers**, enable Email. For a small friends beta, email confirmation can stay enabled; testers will need to confirm their address before signing in.
+
+In **Authentication → URL Configuration**, set the Site URL to the Vercel preview URL for this branch, and add that origin as a redirect URL. After choosing a permanent app domain, add that origin too.
+
+## 4. Add the public client settings
+
+Open [config.js](./config.js) and replace the empty strings with the Project URL and the anon/publishable key from **Project Settings → API**. These are browser-visible values. Do not put the service_role key or database password in this file.
+
+Vercel builds the branch preview from this branch. The app will show a setup message until the URL and anon key are present and the SQL schema has been run.
+
+## 5. Invite beta testers
+
+Share the Vercel preview URL. Testers create their own account from the sign-in screen. Journal widgets are stored per user; the database policies prevent one account from reading or changing another account’s entries.
+
+The coaching chat is still a scripted prototype. It does not call an AI model or send chat text to Supabase.
