@@ -191,6 +191,25 @@
     .journal-entry strong { display: block; font-size: 13px; }
     .journal-entry p { color: #718078; font-size: 12px; margin-top: 2px; }
     .journal-entry small { margin-left: auto; color: #8b9791; font-size: 11px; white-space: nowrap; }
+    .widget-list { display: grid; gap: 12px; margin-top: 16px; }
+    .journal-widget { background: white; border: 1px solid var(--line); border-radius: 16px; padding: 17px; }
+    .widget-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .widget-type { display: inline-flex; align-items: center; border-radius: 20px; padding: 5px 10px; font-size: 10px; font-weight: 800; letter-spacing: .7px; text-transform: uppercase; }
+    .widget-type.reflect { color: #4e4880; background: #efedff; }
+    .widget-type.apply { color: #176b56; background: #e6f2ed; }
+    .widget-type.note { color: #506476; background: #edf2f7; }
+    .widget-head time { color: #85928b; font-size: 11px; }
+    .journal-widget h3 { margin: 0 0 8px; }
+    .widget-content { color: #5d6e66; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .widget-content p + p { margin-top: 9px; }
+    .widget-remove { border: 0; background: transparent; color: #8a9690; font-size: 12px; padding: 4px; }
+    .widget-remove:hover { color: #9d5148; }
+    .scratchpad-form { display: grid; grid-template-columns: minmax(0,1fr) 155px; gap: 11px; align-items: end; margin-top: 15px; }
+    .scratchpad-form .wide { grid-column: 1 / -1; }
+    .scratchpad-form label { display: block; color: #40554b; font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+    .scratchpad-form input, .scratchpad-form select, .scratchpad-form textarea { width: 100%; border: 1px solid #dce5e0; border-radius: 10px; background: white; color: var(--ink); padding: 10px 11px; }
+    .scratchpad-form textarea { min-height: 90px; resize: vertical; }
+    .empty-journal { padding: 25px; border: 1px dashed #cddbd3; border-radius: 15px; color: #75847d; text-align: center; font-size: 13px; }
     .path-weeks { display: grid; gap: 10px; margin-top: 19px; }
     .week-row { display: flex; gap: 14px; align-items: center; padding: 15px; background: white; border: 1px solid var(--line); border-radius: 15px; }
     .week-row.current { cursor: pointer; }
@@ -238,6 +257,8 @@
       .stepper { gap: 7px; }
       .step-line { flex-basis: 25px; }
       .reflection-grid { grid-template-columns: 1fr; }
+      .scratchpad-form { grid-template-columns: 1fr; }
+      .scratchpad-form .wide { grid-column: auto; }
       .journal-entry { align-items: flex-start; }
       .journal-entry small { align-self: center; }
       .chat-body { min-height: 260px; }
@@ -324,7 +345,7 @@
             <button class="back-btn" data-go="path">Back to learning path</button>
             <div class="flow-title"><p class="eyebrow">Module M1 · Section F1.1</p><h1>Power flows to whoever reduces uncertainty.</h1><p>In any group, the person who makes the future feel more predictable can gain influence, regardless of rank.</p></div>
             <div class="explainer-wrap"><iframe id="lesson-video" title="Week 1 explainer: The Nature of Power" data-src="https://drive.google.com/file/d/1-JorXUXMnPnp4urFXdZ_g5ZSQe9ifoHm/preview?autoplay=1" allow="autoplay; encrypted-media; fullscreen" allowfullscreen loading="lazy"></iframe><div class="explainer-caption"><span>Week 1 explainer · The Nature of Power</span><a href="https://drive.google.com/file/d/1-JorXUXMnPnp4urFXdZ_g5ZSQe9ifoHm/view" target="_blank" rel="noopener">Open video in Drive ↗</a></div></div>
-            <div class="stepper"><span class="step-dot active" id="lesson-dot-1">1</span><span class="step-label">Learn</span><span class="step-line"></span><span class="step-dot" id="lesson-dot-2">2</span><span class="step-label">Choose a move</span><span class="step-line"></span><span class="step-dot" id="lesson-dot-3">3</span><span class="step-label">Commit</span></div>
+            <div class="stepper"><span class="step-dot active">1</span><span class="step-label">Learn</span><span class="step-line"></span><span class="step-dot">2</span><span class="step-label">Choose a move</span><span class="step-line"></span><span class="step-dot">3</span><span class="step-label">Reflection</span><span class="step-line"></span><span class="step-dot">4</span><span class="step-label">Apply learning</span></div>
             <div class="lesson-card" id="lesson-stage">
               <p class="eyebrow">The key idea</p>
               <div class="principle"><span class="quote-mark">“</span><p>Power accrues to those who reduce uncertainty for others.</p></div>
@@ -339,14 +360,30 @@
           </div>
         </section>
 
-        <section class="view" id="view-commit">
+        <section class="view" id="view-reflection">
           <div class="flow-wrap">
             <button class="back-btn" data-go="lesson">Back to lesson</button>
-            <div class="flow-title"><p class="eyebrow">Your experiment · Week 1</p><h1>Put the idea to work.</h1><p>Choose one low-risk action to try this week. It can be small. You’ll reflect on what happened at your next check-in.</p></div>
-            <div class="stepper"><span class="step-dot done">✓</span><span class="step-label">Learn</span><span class="step-line"></span><span class="step-dot done">✓</span><span class="step-label">Choose a move</span><span class="step-line"></span><span class="step-dot active">3</span><span class="step-label">Commit</span></div>
+            <div class="flow-title"><p class="eyebrow">Step 3 · Reflect on a recent moment</p><h1>Where did this learning show up?</h1><p>Think of a recent work situation connected to reducing uncertainty. Notice how you responded and what you might take from it.</p></div>
+            <div class="stepper"><span class="step-dot done">✓</span><span class="step-label">Learn</span><span class="step-line"></span><span class="step-dot done">✓</span><span class="step-label">Choose a move</span><span class="step-line"></span><span class="step-dot active">3</span><span class="step-label">Reflection</span><span class="step-line"></span><span class="step-dot">4</span><span class="step-label">Apply learning</span></div>
+            <div class="lesson-card"><p class="eyebrow">A reflection widget</p><div class="principle"><span class="quote-mark">“</span><p>Look back at one real moment before deciding what to do next.</p></div>
+              <div class="commit-box">
+                <label for="reflect-situation">What recent situation connects to this lesson?</label><textarea id="reflect-situation" placeholder="For example, a decision felt stuck because people had different assumptions…"></textarea>
+                <label for="reflect-reaction">How did you react or manage it?</label><textarea id="reflect-reaction" placeholder="What did you say or do? What did you avoid doing?"></textarea>
+                <label for="reflect-review">What worked, what felt difficult, and what would you try differently?</label><textarea id="reflect-review" placeholder="Capture what you noticed about your response…"></textarea>
+              </div>
+              <div class="flow-actions"><button class="button secondary" id="export-reflection">Add Reflect widget to Journal</button><button class="button" id="reflection-continue">Continue to apply learning</button></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="view-apply">
+          <div class="flow-wrap">
+            <button class="back-btn" data-go="reflection">Back to reflection</button>
+            <div class="flow-title"><p class="eyebrow">Step 4 · Your experiment · Week 1</p><h1>Apply learning this week.</h1><p>Choose one small, low-risk action informed by what you noticed. You can revisit it in your Journal.</p></div>
+            <div class="stepper"><span class="step-dot done">✓</span><span class="step-label">Learn</span><span class="step-line"></span><span class="step-dot done">✓</span><span class="step-label">Choose a move</span><span class="step-line"></span><span class="step-dot done">✓</span><span class="step-label">Reflection</span><span class="step-line"></span><span class="step-dot active">4</span><span class="step-label">Apply learning</span></div>
             <div class="lesson-card"><p class="eyebrow">Your key learning</p><div class="principle"><span class="quote-mark">“</span><p>Map the decision, people, and constraints before you make your move.</p></div>
               <div class="commit-box"><label for="action">What uncertainty could you help reduce this week?</label><input id="action" value="Ask two project partners what is still unclear, then capture shared assumptions in a doc they can correct." /><label for="when">When will you do it?</label><input id="when" value="Before my next project sync" /><label for="success">What would you like to learn from it?</label><textarea id="success">Which unknowns matter most, and who can help make them clearer?</textarea></div>
-              <div class="flow-actions"><span class="hint">Your journal is private to you.</span><button class="button" id="save-commit">Save my action</button></div>
+              <div class="flow-actions"><button class="button secondary" id="export-apply">Add Apply widget to Journal</button><button class="button" data-go="home">Finish for this week</button></div>
             </div>
           </div>
         </section>
@@ -364,25 +401,14 @@
           </div>
         </section>
 
-        <section class="view" id="view-reflection">
-          <div class="reflection-card">
-            <button class="back-btn" data-go="home">Back to today</button>
-            <div class="flow-title"><p class="eyebrow">Module M1 · F1.1 check-in</p><h1>What did you notice?</h1><p>Reflection turns a small experiment into useful judgment. There’s no perfect outcome to report.</p></div>
-            <div class="lesson-card"><p class="eyebrow">Your planned action</p><h3 id="reflection-action" style="margin-top:6px">Ask two project partners what is still unclear, then capture shared assumptions in a doc they can correct.</h3><p id="reflection-when" style="color:#78877f;font-size:12px;margin-top:3px">Before my next project sync</p>
-              <div class="reflection-grid"><div class="reflection-item"><span class="num">01</span><strong>What happened?</strong><p>Did you get a chance to try your action?</p><textarea class="journal-text" placeholder="Write a few notes…"></textarea></div><div class="reflection-item"><span class="num">02</span><strong>What did you learn?</strong><p>What surprised you or changed your read?</p><textarea class="journal-text" placeholder="Capture what stood out…"></textarea></div><div class="reflection-item"><span class="num">03</span><strong>How do you feel about the next step?</strong><p>Choose what fits best right now.</p><div class="mood-options"><button class="mood-btn">Clearer</button><button class="mood-btn">Still unsure</button><button class="mood-btn">Ready</button></div></div><div class="reflection-item"><span class="num">04</span><strong>What would help next?</strong><p>Keep learning, or talk through a new situation.</p><div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:9px"><button class="button light small" data-go="path">Next lesson</button><button class="button secondary small" data-go="situation">New situation</button></div></div></div>
-              <div class="flow-actions"><span class="hint">Your notes remain in this demo session.</span><button class="button" id="save-reflection">Save reflection</button></div>
-            </div>
-          </div>
-        </section>
-
         <section class="view" id="view-journal">
-          <div class="welcome-row"><div><p class="eyebrow">Your private workspace</p><h1>Journal & check-ins</h1><p class="subhead">Your actions and reflections help you connect what you learn to what happens at work.</p></div></div>
-          <div class="below-grid"><div class="panel"><p class="eyebrow">Next check-in</p><h3 style="margin-top:8px">Reflect on your first experiment</h3><p style="color:#718078;font-size:13px;margin:7px 0 16px">Take a minute to capture what happened and what you’d try next.</p><button class="button" data-go="reflection">Open weekly reflection</button></div><div class="panel"><p class="eyebrow">Your rhythm</p><h3 style="margin-top:8px">Learning, one week at a time.</h3><div class="progress-line"><span style="width:10%"></span></div><p style="color:#718078;font-size:12px">M1 · F1.1 of 10 · First action planned</p></div></div>
-          <div class="section-head"><div><h2>Recent activity</h2><p>A private record of your learning and experiments.</p></div></div>
-          <div class="journal-list"><div class="journal-entry"><span class="journal-icon">⚖️</span><div><strong>F1.1 · Power flows to whoever reduces uncertainty</strong><p>Lesson ready · Action planned for this week</p></div><small>Module M1</small></div><div class="journal-entry"><span class="journal-icon" style="background:#eeebff">◌</span><div><strong>Bring a situation whenever one comes up</strong><p>Velli’s coaching is available any time.</p></div><small>On demand</small></div></div>
+          <div class="welcome-row"><div><p class="eyebrow">Your private scratchpad</p><h1>Journal</h1><p class="subhead">A date-ordered home for your Reflect and Apply widgets, plus notes you create yourself. Saved in this browser for the demo.</p></div></div>
+          <div class="panel"><p class="eyebrow">Create a widget</p><h3 style="margin-top:8px">Capture a thought of your own</h3><div class="scratchpad-form"><div><label for="widget-title">Title</label><input id="widget-title" placeholder="Give this note a title" /></div><div><label for="widget-kind">Label</label><select id="widget-kind"><option value="Note">Note</option><option value="Reflect">Reflect</option><option value="Apply">Apply</option></select></div><div class="wide"><label for="widget-body">Your note</label><textarea id="widget-body" placeholder="Write anything you want to keep…"></textarea></div><div><button class="button" id="create-widget">Create widget</button></div></div></div>
+          <div class="section-head"><div><h2>Your widgets</h2><p>Newest first · Reflect and Apply entries stay together in one scratchpad.</p></div></div>
+          <div class="widget-list" id="journal-widgets" aria-live="polite"></div>
         </section>
       </div>
-      <div class="disclaimer">Clickable UX mockup · Replies are scripted examples, not live AI advice. Entries are not sent to an AI or saved by this demo. Avoid confidential workplace details.</div>
+      <div class="disclaimer">Clickable UX mockup · Replies are scripted examples, not live AI advice. Journal widgets are saved in this browser only and are not sent to an AI. Avoid confidential workplace details.</div>
     </main>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -390,10 +416,10 @@
     const views = [...document.querySelectorAll('.view')];
     const navButtons = [...document.querySelectorAll('.nav button')];
     const crumb = document.getElementById('breadcrumb');
-    const labels = {home:'Your coaching space',path:'Module M1 · The Nature of Power',lesson:'M1 · F1.1 Power flows to whoever reduces uncertainty',commit:'Your weekly action',situation:'Velli · Situation coaching',reflection:'M1 · F1.1 weekly reflection',journal:'Your journal'};
+    const labels = {home:'Your coaching space',path:'Module M1 · The Nature of Power',lesson:'M1 · F1.1 Power flows to whoever reduces uncertainty',reflection:'M1 · F1.1 Reflection',apply:'Apply learning this week',situation:'Velli · Situation coaching',journal:'Your journal'};
     function showView(name) {
       views.forEach(v => v.classList.toggle('active', v.id === `view-${name}`));
-      navButtons.forEach(b => b.classList.toggle('active', b.dataset.view === name || (name === 'lesson' || name === 'commit' ? b.dataset.view === 'path' : name === 'reflection' ? b.dataset.view === 'journal' : false)));
+      navButtons.forEach(b => b.classList.toggle('active', b.dataset.view === name || (['lesson','reflection','apply'].includes(name) && b.dataset.view === 'path')));
       crumb.textContent = labels[name] || 'Your coaching space';
       const lessonVideo = document.getElementById('lesson-video');
       if (lessonVideo) {
@@ -423,15 +449,68 @@
     }));
     document.getElementById('lesson-continue').addEventListener('click', () => {
       if (!answered) { toast('Choose an answer to continue.'); return; }
-      showView('commit');
-    });
-    document.getElementById('save-commit').addEventListener('click', () => {
-      const action=document.getElementById('action').value.trim() || 'Map the decision before I make my next move.';
-      const when=document.getElementById('when').value.trim() || 'This week';
-      document.getElementById('reflection-action').textContent=action;
-      document.getElementById('reflection-when').textContent=when;
       showView('reflection');
-      toast('Action saved. We’ll reflect on what you learn.');
+    });
+    document.getElementById('reflection-continue').addEventListener('click', () => showView('apply'));
+
+    const JOURNAL_KEY = 'machiaJournalWidgets';
+    function getWidgets() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(JOURNAL_KEY) || '[]');
+        return Array.isArray(parsed) ? parsed : [];
+      } catch { return []; }
+    }
+    function saveWidgets(widgets) {
+      try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(widgets)); return true; }
+      catch { toast('This browser could not save the widget.'); return false; }
+    }
+    function renderWidgets() {
+      const list = document.getElementById('journal-widgets');
+      if (!list) return;
+      const widgets = getWidgets().sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt));
+      list.replaceChildren();
+      if (!widgets.length) {
+        const empty = document.createElement('div'); empty.className = 'empty-journal';
+        empty.textContent = 'Your scratchpad is empty. Export a Reflection or Apply widget, or create your own note above.';
+        list.appendChild(empty); return;
+      }
+      widgets.forEach(widget => {
+        const card = document.createElement('article'); card.className = 'journal-widget';
+        const head = document.createElement('div'); head.className = 'widget-head';
+        const badge = document.createElement('span'); badge.className = `widget-type ${(widget.type || 'Note').toLowerCase()}`; badge.textContent = widget.type || 'Note';
+        const created = document.createElement('time'); created.dateTime = widget.createdAt; created.textContent = new Date(widget.createdAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
+        const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'widget-remove'; remove.textContent = 'Remove'; remove.setAttribute('aria-label', `Remove ${widget.title || 'widget'}`);
+        remove.addEventListener('click', () => { saveWidgets(getWidgets().filter(item => item.id !== widget.id)); renderWidgets(); toast('Widget removed from your Journal.'); });
+        head.append(badge, created, remove);
+        const title = document.createElement('h3'); title.textContent = widget.title || 'Untitled widget';
+        const body = document.createElement('div'); body.className = 'widget-content'; body.textContent = widget.content || '';
+        card.append(head, title, body); list.appendChild(card);
+      });
+    }
+    function addWidget(type,title,fields) {
+      const content = fields.filter(([,value]) => value.trim()).map(([label,value]) => `${label}\n${value.trim()}`).join('\n\n');
+      if (!content) { toast('Add a note before exporting this widget.'); return false; }
+      const widget = {id:`${Date.now()}-${Math.random().toString(36).slice(2,8)}`,type,title,content,createdAt:new Date().toISOString()};
+      const widgets = getWidgets(); widgets.push(widget);
+      if (!saveWidgets(widgets)) return false;
+      renderWidgets(); toast(`${type} widget added to your Journal.`); return true;
+    }
+    document.getElementById('export-reflection').addEventListener('click', () => {
+      const fields = [['Recent situation',document.getElementById('reflect-situation').value],['How I responded',document.getElementById('reflect-reaction').value],['What I noticed / would try differently',document.getElementById('reflect-review').value]];
+      if (!fields[0][1].trim() || !fields[1][1].trim()) { toast('Add the situation and how you responded before exporting.'); return; }
+      addWidget('Reflect','M1 · F1.1 reflection',fields);
+    });
+    document.getElementById('export-apply').addEventListener('click', () => {
+      const fields = [['Action this week',document.getElementById('action').value],['When',document.getElementById('when').value],['What I want to learn',document.getElementById('success').value]];
+      addWidget('Apply','M1 · F1.1 apply learning',fields);
+    });
+    document.getElementById('create-widget').addEventListener('click', () => {
+      const title = document.getElementById('widget-title').value.trim();
+      const body = document.getElementById('widget-body').value.trim();
+      if (!title || !body) { toast('Add a title and note to create a widget.'); return; }
+      if (addWidget(document.getElementById('widget-kind').value,title,[['Note',body]])) {
+        document.getElementById('widget-title').value=''; document.getElementById('widget-body').value='';
+      }
     });
     const chatBody=document.getElementById('chat-body');
     function addMsg(text,who='coach') {
@@ -455,7 +534,7 @@
           addMsg('You might try: “I want to make sure I’m focusing on the right things for the review. What will matter most in the decision, and who else should I get input from before we meet?”');
           setTimeout(()=>{addMsg('Would you like to turn that into a small action for this week, or keep exploring the situation?');},250);
           const c=document.createElement('div'); c.className='quick-prompts'; c.style.padding='0 0 6px 36px'; c.innerHTML='<button class="prompt-chip" id="make-action">Plan this action</button><button class="prompt-chip" id="keep-talking">Explore another angle</button>'; chatBody.appendChild(c); chatBody.scrollTop=chatBody.scrollHeight;
-          document.getElementById('make-action').addEventListener('click',()=>{document.getElementById('action').value='Ask each team what is still uncertain, then capture shared assumptions in a doc they can correct.';document.getElementById('when').value='Before my next project sync';showView('commit');});
+          document.getElementById('make-action').addEventListener('click',()=>{document.getElementById('action').value='Ask each team what is still uncertain, then capture shared assumptions in a doc they can correct.';document.getElementById('when').value='Before my next project sync';showView('apply');});
           document.getElementById('keep-talking').addEventListener('click',()=>{addMsg('What feels most uncertain to you right now?');document.getElementById('chat-message').focus();});
         });
       },350);
@@ -463,8 +542,7 @@
     document.getElementById('send-message').addEventListener('click',()=>sendSituation(document.getElementById('chat-message').value));
     document.getElementById('chat-message').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendSituation(e.target.value);}});
     document.querySelectorAll('[data-prompt]').forEach(b=>b.addEventListener('click',()=>sendSituation(b.dataset.prompt)));
-    document.querySelectorAll('.mood-btn').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.mood-btn').forEach(m=>m.classList.remove('selected'));b.classList.add('selected');b.style.background='#e7f3ed';b.style.borderColor='#8ebba5';}));
-    document.getElementById('save-reflection').addEventListener('click',()=>{showView('home');toast('Reflection saved for this demo. Nice work taking time to learn from it.');});
+    renderWidgets();
     let toastTimer;
     function toast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600);}
   </script>
