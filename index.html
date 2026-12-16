@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#f5f7f6" />
-  <title>Machiavelli — Career coach prototype</title>
+  <title>Machiavelli | Career coach prototype</title>
   <link rel="icon" type="image/png" href="./assets/machiavelli-prince.png" />
   <style>
     :root {
@@ -156,6 +156,16 @@
     .msg.user-msg { justify-content: flex-end; }
     .bubble { max-width: 88%; padding: 12px 14px; border-radius: 15px 15px 15px 4px; background: #edf3f0; color: #30453b; font-size: 13px; line-height: 1.55; }
     .user-msg .bubble { color: white; background: var(--green); border-radius: 15px 15px 4px 15px; }
+    .bubble { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .chat-avatar { width:27px; height:27px; border-radius:9px; }
+    .chat-new { margin-left:auto; flex:0 0 auto; }
+    .chat-privacy, .chat-status { padding:0 18px; color:#66786f; font-size:12px; line-height:1.5; }
+    .chat-privacy { padding-top:12px; }
+    .chat-status { min-height:22px; margin-top:8px; }
+    .chat-error { border:1px solid #c98f87; }
+    .chat-retry { margin-top:8px; }
+    button:disabled { opacity:.6; cursor:wait; }
+    [hidden] { display:none !important; }
     .bubble strong { color: #145f4b; }
     .user-msg .bubble strong { color: white; }
     .quick-prompts { display: flex; gap: 7px; flex-wrap: wrap; padding: 0 19px 15px; background: #fcfdfc; }
@@ -349,11 +359,11 @@
             <div class="lesson-card" id="lesson-stage">
               <p class="eyebrow">The key idea</p>
               <div class="principle"><span class="quote-mark">“</span><p>Power accrues to those who reduce uncertainty for others.</p></div>
-              <div class="lesson-text"><p>When people cannot tell what will happen next, they feel risk before they can weigh an argument. Clarifying an ambiguous decision, connecting teams, or making a risk easier to see can make you valuable to the group—regardless of your title.</p><p><strong>Example:</strong> In the Primer’s illustrative integration case, two teams distrusted each other’s numbers. An analyst built one shared model that both sides could correct. The shared view made the next decisions easier to trust.</p><p><strong>Where this can break:</strong> If you become the only person who can create clarity, you may create dependency or resentment. False confidence also spends trust when reality disagrees.</p></div>
+              <div class="lesson-text"><p>When people cannot tell what will happen next, they feel risk before they can weigh an argument. Clarifying an ambiguous decision, connecting teams, or making a risk easier to see can make you valuable to the group, regardless of your title.</p><p><strong>Example:</strong> In the Primer’s illustrative integration case, two teams distrusted each other’s numbers. An analyst built one shared model that both sides could correct. The shared view made the next decisions easier to trust.</p><p><strong>Where this can break:</strong> If you become the only person who can create clarity, you may create dependency or resentment. False confidence also spends trust when reality disagrees.</p></div>
               <div class="learning-prompt">
                 <h3>Quick check: two teams are stuck because each has different assumptions. Which move is most likely to build influence?</h3>
                 <div class="choice-list"><button class="choice" data-answer="wrong">Present your finished answer and ask them to approve it.</button><button class="choice" data-answer="right">Create a shared view of what’s uncertain and invite both teams to correct it.</button><button class="choice" data-answer="wrong">Ask a senior leader to pick a side before the facts are clear.</button></div>
-                <p class="feedback" id="lesson-feedback">That’s it. Shared clarity reduces uncertainty—and inviting corrections helps others trust the result.</p>
+                <p class="feedback" id="lesson-feedback">That’s it. Shared clarity reduces uncertainty, and inviting corrections helps others trust the result.</p>
               </div>
               <div class="flow-actions"><span class="hint">The Operator’s Primer · M1 · F1.1</span><button class="button" id="lesson-continue">Continue</button></div>
             </div>
@@ -392,23 +402,24 @@
           <div class="flow-title"><p class="eyebrow">On-demand coaching · Your situation</p><h1>Let’s think it through.</h1><p>Start with what’s happening. I’ll help you map the situation before we jump to advice.</p></div>
           <div class="situ-shell">
             <div class="chat-card">
-              <div class="chat-header"><div class="coach-avatar"><img src="./assets/machiavelli-prince.png" alt="Velli, the coach" /></div><div><strong>Velli · Your AI career coach</strong><small>Grounded in The Operator’s Primer</small></div></div>
+              <div class="chat-header"><div class="coach-avatar"><img src="./assets/machiavelli-prince.png" alt="Velli, the coach" /></div><div><strong>Velli · Your AI career coach</strong><small>AI coaching · Module M1 context</small></div><button class="button light small chat-new" id="new-chat" type="button">New chat</button></div>
               <div class="chat-body" id="chat-body"><div class="msg"><div class="coach-avatar" style="width:27px;height:27px;border-radius:9px"><img src="./assets/machiavelli-prince.png" alt="" /></div><div class="bubble">Hi, I’m Velli. What’s the work situation on your mind? Share as much or as little context as you’d like. We can start with the outcome you’re hoping for.</div></div></div>
               <div class="quick-prompts" id="quick-prompts"><button class="prompt-chip" data-prompt="I want to get my work recognized.">Getting my work recognized</button><button class="prompt-chip" data-prompt="I need to prepare for a difficult conversation with my manager.">A difficult conversation</button><button class="prompt-chip" data-prompt="I am trying to understand who decides on this project.">A decision feels unclear</button></div>
-              <div class="chat-input"><textarea id="chat-message" rows="1" placeholder="Describe what’s happening…"></textarea><button class="button small" id="send-message" aria-label="Send message">Send</button></div>
+              <p class="chat-privacy" id="chat-privacy">Your messages and recent chat context are sent to Groq for AI replies. Saved journal entries are not included. This chat clears when you sign out or reload.</p><p class="chat-status" id="chat-status" role="status" aria-live="polite"></p>
+              <div class="chat-input"><textarea id="chat-message" rows="1" maxlength="2000" aria-label="Message Velli" aria-describedby="chat-privacy chat-status" placeholder="Describe what’s happening…"></textarea><button class="button small" id="send-message" aria-label="Send message">Send</button></div>
             </div>
-            <aside class="chat-side"><div class="side-note"><p class="eyebrow">How we’ll work</p><h3>Understand first. Act second.</h3><ul><li>Clarify what outcome matters to you</li><li>Map people, incentives, and constraints</li><li>Explore a few constructive options</li><li>Leave with one next step</li></ul></div><div class="side-note"><h3>Your space stays yours</h3><p>This is a private coaching demo. Avoid sharing confidential company information or identifying details about colleagues.</p></div></aside>
+            <aside class="chat-side"><div class="side-note"><p class="eyebrow">How we’ll work</p><h3>Understand first. Act second.</h3><ul><li>Clarify what outcome matters to you</li><li>Map people, incentives, and constraints</li><li>Explore a few constructive options</li><li>Leave with one next step</li></ul></div><div class="side-note"><h3>Your space stays yours</h3><p>Chat history stays in this page until you sign out, reload, or start a new chat. Use general descriptions instead of confidential company information or colleagues’ identifying details.</p></div></aside>
           </div>
         </section>
 
         <section class="view" id="view-journal">
-          <div class="welcome-row"><div><p class="eyebrow">Your private scratchpad</p><h1>Journal</h1><p class="subhead">A date-ordered home for your Reflect and Apply widgets, plus notes you create yourself. Saved in this browser for the demo.</p></div></div>
+          <div class="welcome-row"><div><p class="eyebrow">Your private scratchpad</p><h1>Journal</h1><p class="subhead">A date-ordered home for your Reflect and Apply widgets, plus notes you create yourself. Saved privately to your account.</p></div></div>
           <div class="panel"><p class="eyebrow">Create a widget</p><h3 style="margin-top:8px">Capture a thought of your own</h3><div class="scratchpad-form"><div><label for="widget-title">Title</label><input id="widget-title" placeholder="Give this note a title" /></div><div><label for="widget-kind">Label</label><select id="widget-kind"><option value="Note">Note</option><option value="Reflect">Reflect</option><option value="Apply">Apply</option></select></div><div class="wide"><label for="widget-body">Your note</label><textarea id="widget-body" placeholder="Write anything you want to keep…"></textarea></div><div><button class="button" id="create-widget">Create widget</button></div></div></div>
           <div class="section-head"><div><h2>Your widgets</h2><p>Newest first · Reflect and Apply entries stay together in one scratchpad.</p></div></div>
           <div class="widget-list" id="journal-widgets" aria-live="polite"></div>
         </section>
       </div>
-      <div class="disclaimer">Clickable UX mockup · Replies are scripted examples, not live AI advice. Journal widgets are saved in this browser only and are not sent to an AI. Avoid confidential workplace details.</div>
+      <div class="disclaimer">Private beta · Velli generates AI replies and can make mistakes. Journal widgets are saved to your account and are not included in AI requests.</div>
     </main>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -512,42 +523,12 @@
         document.getElementById('widget-title').value=''; document.getElementById('widget-body').value='';
       }
     });
-    const chatBody=document.getElementById('chat-body');
-    function addMsg(text,who='coach') {
-      const row=document.createElement('div'); row.className='msg '+(who==='user'?'user-msg':'');
-      if (who==='coach') { const av=document.createElement('div'); av.className='coach-avatar'; av.style.cssText='width:27px;height:27px;border-radius:9px;flex:0 0 auto'; const img=document.createElement('img'); img.src='./assets/machiavelli-prince.png'; img.alt=''; av.appendChild(img); row.appendChild(av); }
-      const bubble=document.createElement('div'); bubble.className='bubble'; bubble.textContent=text; row.appendChild(bubble); chatBody.appendChild(row); chatBody.scrollTop=chatBody.scrollHeight;
-    }
-    function sendSituation(text) {
-      if(!text.trim()) return;
-      document.getElementById('quick-prompts').style.display='none';
-      addMsg(text.trim(),'user');
-      document.getElementById('chat-message').value='';
-      setTimeout(() => {
-        addMsg('Thanks for sharing that. Before we decide what to do, let’s make the situation clearer. What outcome matters most to you here—and what do you know for sure about who will make or influence the decision?');
-        const card=document.createElement('div'); card.className='map-card';
-        card.innerHTML='<h4>A first-pass situation map</h4><div class="map-row"><span>Your aim</span><span>Clarify the outcome you want</span></div><div class="map-row"><span>Decision</span><span>What is being decided, and when?</span></div><div class="map-row"><span>People</span><span>Who decides, influences, or may object?</span></div><div class="map-row"><span>Unknowns</span><span>What should you learn before acting?</span></div>';
-        const wrap=document.createElement('div'); wrap.style.marginLeft='36px'; wrap.appendChild(card);
-        const rehearsal=document.createElement('div'); rehearsal.className='rehearse'; rehearsal.innerHTML='<h4>One possible next step</h4><p>Start with a low-pressure question to understand the decision and surface what matters to the people involved. You can adjust this once you add more context.</p><button class="button light small" id="show-rehearsal">Practice what to say</button>';
-        wrap.appendChild(rehearsal); chatBody.appendChild(wrap); chatBody.scrollTop=chatBody.scrollHeight;
-        document.getElementById('show-rehearsal').addEventListener('click',()=>{
-          addMsg('You might try: “I want to make sure I’m focusing on the right things for the review. What will matter most in the decision, and who else should I get input from before we meet?”');
-          setTimeout(()=>{addMsg('Would you like to turn that into a small action for this week, or keep exploring the situation?');},250);
-          const c=document.createElement('div'); c.className='quick-prompts'; c.style.padding='0 0 6px 36px'; c.innerHTML='<button class="prompt-chip" id="make-action">Plan this action</button><button class="prompt-chip" id="keep-talking">Explore another angle</button>'; chatBody.appendChild(c); chatBody.scrollTop=chatBody.scrollHeight;
-          document.getElementById('make-action').addEventListener('click',()=>{document.getElementById('action').value='Ask each team what is still uncertain, then capture shared assumptions in a doc they can correct.';document.getElementById('when').value='Before my next project sync';showView('apply');});
-          document.getElementById('keep-talking').addEventListener('click',()=>{addMsg('What feels most uncertain to you right now?');document.getElementById('chat-message').focus();});
-        });
-      },350);
-    }
-    document.getElementById('send-message').addEventListener('click',()=>sendSituation(document.getElementById('chat-message').value));
-    document.getElementById('chat-message').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendSituation(e.target.value);}});
-    document.querySelectorAll('[data-prompt]').forEach(b=>b.addEventListener('click',()=>sendSituation(b.dataset.prompt)));
     renderWidgets();
     let toastTimer;
     function toast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600);}
   </script>
-</body>
-</html>
-
 <script src="./supabase/config.js"></script>
 <script src="./auth.js"></script>
+<script type="module" src="./chat.js"></script>
+</body>
+</html>

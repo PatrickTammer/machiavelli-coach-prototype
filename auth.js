@@ -12,9 +12,20 @@
   const setStatus = (message, error = false) => { status.textContent = message; status.style.color = error ? '#9d5148' : '#176b56'; };
   const showGate = (message = '') => { gate.hidden = false; setStatus(message); };
   const hideGate = () => { gate.hidden = true; };
+  window.MachiavelliAuth = Object.freeze({
+    async getSession() {
+      if (!client) return null;
+      const { data, error } = await client.auth.getSession();
+      if (error || !data.session) return null;
+      return { userId: data.session.user.id, accessToken: data.session.access_token };
+    },
+    requireSignIn: () => showGate('Please sign in to chat with Velli.')
+  });
   function showSetup() { $('#beta-title').textContent = 'Beta setup is not finished'; $('#beta-copy').textContent = 'Add your Supabase project URL and anon key in supabase/config.js, then run supabase/schema.sql in the Supabase SQL Editor.'; form.hidden = true; toggle.hidden = true; showGate(''); }
   function setUser(userData) {
+    const previousId = user?.id || null;
     user = userData || null;
+    if (previousId !== (user?.id || null)) window.dispatchEvent(new CustomEvent('machiavelli:auth', { detail: { userId: user?.id || null } }));
     if (!user) { showGate(); return; }
     hideGate();
     const userBlock = document.querySelector('.user');
