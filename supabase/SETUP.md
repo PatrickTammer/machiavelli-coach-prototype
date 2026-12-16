@@ -26,4 +26,7 @@ Vercel builds the branch preview from this branch. The app will show a setup mes
 
 Share the Vercel preview URL. Testers create their own account from the sign-in screen. Journal widgets are stored per user; the database policies prevent one account from reading or changing another account’s entries.
 
-The coaching chat is still a scripted prototype. It does not call an AI model or send chat text to Supabase.
+The coaching chat uses a server-side Groq integration. Follow [AI_SETUP.md](../AI_SETUP.md)
+to install the separate quota migration and add the private provider key to Vercel.
+Chat text is sent to Groq for replies, not saved in Supabase. Journal widgets are
+not included in AI requests.
