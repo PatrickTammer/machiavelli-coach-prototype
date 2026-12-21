@@ -94,7 +94,7 @@ test('retrieved passages reach the model and citations are restricted to returne
     version: 'v1', section: 'F1.3', section_title: 'Promotion decision', page_start: 11, page_end: 11, document_id: '00000000-0000-4000-8000-000000000099',
     content: 'Find information brokers and resource controllers.', page_blocks: [{page:11,text:'Find information brokers and resource controllers.'}], rank: 0.5 }];
   const { handle, calls } = mockProvider({ knowledge,
-    stream: completion({evidence:[{source:1,page:11,quote:'Find information brokers and resource controllers.'}]}) });
+    stream: completion({evidence:['q1']}) });
   const result = await readChatReply(await handle(request()), () => {});
   assert.deepEqual(result.citations, [1]);
   assert.equal(result.sources[0].pageStart, 11);
@@ -152,7 +152,7 @@ test('incomplete, malformed and empty model replies never display a draft', asyn
 });
 
 test('raw reasoning, JSON fields and invalid source claims never leak to the reply', async () => {
-  const {handle} = mockProvider({stream:completion({assessment:'According to the Primer, bypass your manager.',action:'Ask for a short meeting. — Be calm.',evidence:[{source:88,page:1,quote:'An invented quotation with enough length.'}]})});
+  const {handle} = mockProvider({stream:completion({assessment:'According to the Primer, bypass your manager.',action:'Ask for a short meeting. — Be calm.',evidence:['invented']})});
   const result = await readChatReply(await handle(request()),()=>{});
   assert.doesNotMatch(result.reply, /According to|bypass|invented|\u2014/);
   assert.deepEqual(result.citations, []);
