@@ -40,7 +40,8 @@ service-role key for this integration.
 - Chats remain in page memory, not Supabase or localStorage. New chat, sign-out,
   account switch, or reload clears the transcript and aborts in-flight replies.
 - Journal notes are never automatically included. Only chat text and the
-  supplied Module M1/F1.1 lesson summary go to Groq.
+  retrieved reference passages go to Groq. See [RAG_SETUP.md](./RAG_SETUP.md) for
+  the private resource import and citation workflow.
 - The server never logs prompts, model responses, JWTs, or provider keys.
   Review hosting/provider platform logging and retention separately.
 - The assistant has no tools and cannot execute actions. Its advice can be wrong.

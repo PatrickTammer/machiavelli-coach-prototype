@@ -164,6 +164,12 @@
     .chat-status { min-height:22px; margin-top:8px; }
     .chat-error { border:1px solid #c98f87; }
     .chat-retry { margin-top:8px; }
+    .chat-sources { margin-top:14px; padding-top:10px; border-top:1px solid #cadbd1; white-space:normal; }
+    .chat-sources-title { font-size:11px; font-weight:700; margin:0 0 7px; }
+    .chat-sources details { margin:7px 0; }
+    .chat-sources summary { cursor:pointer; font-size:11px; color:#176b56; line-height:1.5; }
+    .chat-source-label { color:#66786f; font-size:11px; margin:7px 0; }
+    .chat-sources blockquote { margin:8px 0; padding-left:10px; border-left:2px solid #b3cebf; white-space:pre-wrap; font-size:12px; line-height:1.6; }
     button:disabled { opacity:.6; cursor:wait; }
     [hidden] { display:none !important; }
     .bubble strong { color: #145f4b; }
@@ -402,10 +408,10 @@
           <div class="flow-title"><p class="eyebrow">On-demand coaching · Your situation</p><h1>Let’s think it through.</h1><p>Start with what’s happening. I’ll help you map the situation before we jump to advice.</p></div>
           <div class="situ-shell">
             <div class="chat-card">
-              <div class="chat-header"><div class="coach-avatar"><img src="./assets/machiavelli-prince.png" alt="Velli, the coach" /></div><div><strong>Velli · Your AI career coach</strong><small>AI coaching · Module M1 context</small></div><button class="button light small chat-new" id="new-chat" type="button">New chat</button></div>
+              <div class="chat-header"><div class="coach-avatar"><img src="./assets/machiavelli-prince.png" alt="Velli, the coach" /></div><div><strong>Velli · Your AI career coach</strong><small>AI coaching · Searchable reference library</small></div><button class="button light small chat-new" id="new-chat" type="button">New chat</button></div>
               <div class="chat-body" id="chat-body"><div class="msg"><div class="coach-avatar" style="width:27px;height:27px;border-radius:9px"><img src="./assets/machiavelli-prince.png" alt="" /></div><div class="bubble">Hi, I’m Velli. What’s the work situation on your mind? Share as much or as little context as you’d like. We can start with the outcome you’re hoping for.</div></div></div>
               <div class="quick-prompts" id="quick-prompts"><button class="prompt-chip" data-prompt="I want to get my work recognized.">Getting my work recognized</button><button class="prompt-chip" data-prompt="I need to prepare for a difficult conversation with my manager.">A difficult conversation</button><button class="prompt-chip" data-prompt="I am trying to understand who decides on this project.">A decision feels unclear</button></div>
-              <p class="chat-privacy" id="chat-privacy">Your messages and recent chat context are sent to Groq for AI replies. Saved journal entries are not included. This chat clears when you sign out or reload.</p><p class="chat-status" id="chat-status" role="status" aria-live="polite"></p>
+              <p class="chat-privacy" id="chat-privacy">Your messages, recent chat context, and selected reference passages are sent to Groq for AI replies. Supabase searches the reference library. Saved journal entries are not included. This chat clears when you sign out or reload.</p><p class="chat-status" id="chat-status" role="status" aria-live="polite"></p>
               <div class="chat-input"><textarea id="chat-message" rows="1" maxlength="2000" aria-label="Message Velli" aria-describedby="chat-privacy chat-status" placeholder="Describe what’s happening…"></textarea><button class="button small" id="send-message" aria-label="Send message">Send</button></div>
             </div>
             <aside class="chat-side"><div class="side-note"><p class="eyebrow">How we’ll work</p><h3>Understand first. Act second.</h3><ul><li>Clarify what outcome matters to you</li><li>Map people, incentives, and constraints</li><li>Explore a few constructive options</li><li>Leave with one next step</li></ul></div><div class="side-note"><h3>Your space stays yours</h3><p>Chat history stays in this page until you sign out, reload, or start a new chat. Use general descriptions instead of confidential company information or colleagues’ identifying details.</p></div></aside>

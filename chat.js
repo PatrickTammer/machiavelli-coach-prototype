@@ -30,6 +30,25 @@ function resetChat(nextUserId = userId) {
   status.textContent = 'New chat. Previous messages have been cleared from this page.';
 }
 
+function showSources(bubble, sources, citations) {
+  if (!sources.length) return;
+  const references = document.createElement('div'); references.className = 'chat-sources';
+  const title = document.createElement('p'); title.className = 'chat-sources-title';
+  title.textContent = citations.length ? 'Source passages' : 'Related reference passages';
+  references.append(title);
+  for (const source of sources) {
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    const pages = source.pageStart === source.pageEnd ? `PDF p. ${source.pageStart}` : `PDF pp. ${source.pageStart}-${source.pageEnd}`;
+    summary.textContent = `[${source.number}] ${source.title}${source.section ? ' · ' + source.section : ''} · ${pages}`;
+    const label = document.createElement('p'); label.className = 'chat-source-label';
+    label.textContent = [source.sectionTitle, source.version].filter(Boolean).join(' · ');
+    const excerpt = document.createElement('blockquote'); excerpt.textContent = source.excerpt;
+    details.append(summary, label, excerpt); references.append(details);
+  }
+  bubble.append(references);
+}
+
 async function sendMessage(value) {
   const text = value.trim();
   if (!text || pending) return;
@@ -70,6 +89,7 @@ async function sendMessage(value) {
       });
       if (revision !== requestRevision) return;
       history = [...context, { role: 'user', content: text }, { role: 'assistant', content: result.reply }];
+      showSources(answer.bubble, result.sources, result.citations);
       status.textContent = result.truncated ? 'Reply reached its length limit. Ask Velli to continue.' : 'Reply ready.';
     } catch (error) {
       if (revision !== requestRevision || controller.signal.aborted) return;

@@ -1,0 +1,3 @@
+.rag/
+*.private.sql
+__pycache__/
