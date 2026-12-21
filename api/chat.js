@@ -1,5 +1,6 @@
 import { groqEvents } from '../lib/groq-stream.js';
 import { COACHING_PROMPT } from '../lib/coaching-prompt.js';
+import { retrieveKnowledge, knowledgeContext, validatedAnswer } from '../lib/knowledge.js';
 
 const PUBLIC_SUPABASE_URL = 'https://xejtafyxfplzunuqolvz.supabase.co';
 const PUBLIC_SUPABASE_KEY = 'sb_publishable_2YTRK9fux_7_rG8k32x-zw_QK_3dP8l';
@@ -70,13 +71,18 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
     const headers = { apikey: env.SUPABASE_ANON_KEY || PUBLIC_SUPABASE_KEY, Authorization: token };
     const aborter = new AbortController();
     const signal = AbortSignal.any([request.signal, aborter.signal, AbortSignal.timeout(45000)]);
-    let upstream;
+    let upstream, sources;
     try {
       const auth = await fetchImpl(`${url}/auth/v1/user`, { headers, signal });
       if (auth.status === 401 || auth.status === 403) return failure(401, 'Your session expired. Please sign in again.');
       if (!auth.ok) return failure(503, 'Sign-in could not be checked. Please try again.');
       const user = await auth.json();
       if (!user.id || user.is_anonymous) return failure(401, 'Please sign in to chat with Velli.');
+      try {
+        sources = await retrieveKnowledge({ messages, url, headers, signal, fetchImpl });
+      } catch {
+        return failure(503, 'Velli could not check the reference library. Please try again.');
+      }
       // Durable, atomic quotas use this user's verified JWT, never a service-role key.
       const quota = await fetchImpl(`${url}/rest/v1/rpc/reserve_chat_request`, {
         method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: '{}', signal
@@ -93,7 +99,8 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
       upstream = await fetchImpl('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST', signal,
         headers: { Authorization: `Bearer ${env.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: MODEL, messages: [{ role: 'system', content: COACHING_PROMPT }, ...messages],
+        body: JSON.stringify({ model: MODEL, messages: [{ role: 'system', content: COACHING_PROMPT },
+          { role: 'system', content: knowledgeContext(sources) }, ...messages],
           max_completion_tokens: 1200, reasoning_effort: 'low', include_reasoning: false, stream: true })
       });
       if (upstream.status === 429) return failure(429, 'The AI service has reached its free allowance. Please try again later.', { 'Retry-After': '60' });
@@ -108,8 +115,12 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
     const body = new ReadableStream({
       async start(controller) {
         try {
+          controller.enqueue(encoder.encode(JSON.stringify({ type: 'sources', sources }) + '\n'));
+          let answer = '';
           for await (const event of groqEvents(upstream.body)) {
             if (cancelled) return;
+            if (event.type === 'delta') answer += event.text;
+            if (event.type === 'done') Object.assign(event, validatedAnswer(answer, sources));
             controller.enqueue(encoder.encode(JSON.stringify(event) + '\n'));
           }
         } catch {
