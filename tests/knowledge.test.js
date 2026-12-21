@@ -84,3 +84,11 @@ test('benchmark reports retrieval and abstention failures without inventing a qu
   const report=await runBenchmark([{id:'supported',prompt:'x',expected:['F4.4']},{id:'unknown',prompt:'y',expected:[]}],async()=>[{section:'F9.7'}]);
   assert.equal(report.relevantAt3,'0/1');assert.equal(report.abstentions,'0/1');assert.equal(report.results.length,2);
 });
+
+test('headings and long evidence dumps cannot masquerade as concise quotations',()=>{
+  for(const quote of ['F4.4 - A heading followed by enough extra words.', 'PRINCIPLE: A body label should not appear as part of the quote.', 'A'.repeat(351)]){
+    const sources=[{number:1,pageBlocks:[{page:41,text:quote}]}];
+    const result=renderCoachingResponse(value({evidence:[{source:1,page:41,quote}]}),sources);
+    assert.deepEqual(result.citations,[]);assert.equal(result.evidenceStatus,'quotes_rejected');
+  }
+});
