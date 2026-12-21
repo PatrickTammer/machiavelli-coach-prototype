@@ -1,4 +1,4 @@
-import { COACHING_RESPONSE_FORMAT, renderCoachingResponse } from '../lib/coaching-response.js';
+import { coachingResponseFormat, renderCoachingResponse } from '../lib/coaching-response.js';
 import { COACHING_PROMPT } from '../lib/coaching-prompt-v2.js';
 import { retrieveKnowledge, knowledgeContext } from '../lib/knowledge-v2.js';
 
@@ -102,7 +102,7 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
         body: JSON.stringify({ model: MODEL, messages: [{ role: 'system', content: COACHING_PROMPT },
           { role: 'system', content: knowledgeContext(sources) }, ...messages],
           max_completion_tokens: 1800, reasoning_effort: 'low', include_reasoning: false,
-          response_format: COACHING_RESPONSE_FORMAT, stream: false })
+          response_format: coachingResponseFormat(sources), stream: false })
       });
       if (upstream.status === 429) return failure(429, 'The AI service has reached its free allowance. Please try again later.', { 'Retry-After': '60' });
       if (upstream.status === 401 || upstream.status === 403) return failure(503, 'Velli is being set up. Please try again soon.');
@@ -115,7 +115,7 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
       const payload = await upstream.json();
       const choice = payload.choices?.[0];
       if (choice?.finish_reason !== 'stop') throw new Error('Incomplete response');
-      const result = renderCoachingResponse(choice.message?.content, sources);
+      const result = renderCoachingResponse(choice.message?.content, sources, messages);
       // No unvalidated draft, JSON, or model-generated citation reaches the browser.
       const events = [{ type: 'sources', sources: sources.filter(source => result.citations.includes(source.number)) },
         { type: 'delta', text: result.text }, { type: 'done', ...result, truncated: false }];
