@@ -13,6 +13,15 @@ function failure(status, message, headers = {}) {
   });
 }
 
+function checkedReply(result, sources = []) {
+  const events = [{ type: 'sources', sources: sources.filter(source => result.citations.includes(source.number)) },
+    { type: 'delta', text: result.text }, { type: 'done', ...result, truncated: false }];
+  return new Response(events.map(event => JSON.stringify(event)).join('\n') + '\n', {
+    headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8',
+      'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
+  });
+}
+
 async function readMessages(request) {
   if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json')) {
     throw Object.assign(new Error('Send a JSON chat request.'), { status: 415 });
@@ -83,6 +92,11 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
       } catch {
         return failure(503, 'Velli could not check the reference library. Please try again.');
       }
+      if (!sources.length) {
+        aborter.abort();
+        return checkedReply({ text: 'I could not find a supporting passage for that question in the reference library. Try describing a workplace situation and the outcome you want, or ask about a specific Primer principle. I will look for relevant evidence before suggesting a next step.',
+          citations: [], evidenceStatus: 'no_support' });
+      }
       // Durable, atomic quotas use this user's verified JWT, never a service-role key.
       const quota = await fetchImpl(`${url}/rest/v1/rpc/reserve_chat_request`, {
         method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: '{}', signal
@@ -117,12 +131,7 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
       if (choice?.finish_reason !== 'stop') throw new Error('Incomplete response');
       const result = renderCoachingResponse(choice.message?.content, sources, messages);
       // No unvalidated draft, JSON, or model-generated citation reaches the browser.
-      const events = [{ type: 'sources', sources: sources.filter(source => result.citations.includes(source.number)) },
-        { type: 'delta', text: result.text }, { type: 'done', ...result, truncated: false }];
-      return new Response(events.map(event => JSON.stringify(event)).join('\n') + '\n', {
-        headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8',
-          'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
-      });
+      return checkedReply(result, sources);
     } catch {
       return failure(502, 'Velli could not finish checking the reply. Please try again.');
     } finally { aborter.abort(); }
