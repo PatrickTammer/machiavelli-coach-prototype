@@ -6,12 +6,13 @@ import { readChatReply } from '../chat-stream.js';
 const key = 'test-only-provider-secret';
 const env = { GROQ_API_KEY: key, SUPABASE_URL: 'https://supabase.example', SUPABASE_ANON_KEY: 'public-test-key' };
 const messages = [{ role: 'user', content: 'How can I clarify a promotion decision?' }];
+const defaultKnowledge = [{id:'00000000-0000-4000-8000-000000000001',document_id:'00000000-0000-4000-8000-000000000099',title:'Test reference',version:'v1',section:'F9.1',section_title:'Promotion decision',page_start:99,page_end:99,content:'A promotion decision reflects readiness for the next role.',page_blocks:[{page:99,text:'A promotion decision reflects readiness for the next role.'}],rank:1}];
 function request(data = { messages }, headers = {}, method = 'POST') {
   return new Request('https://beta.example/api/chat', { method, headers: {
     'Content-Type': 'application/json', Authorization: 'Bearer user-jwt', Origin: 'https://beta.example', ...headers
   }, ...(method === 'POST' ? { body: typeof data === 'string' ? data : JSON.stringify(data) } : {}) });
 }
-function mockProvider({ auth = 200, quota = 204, quotaError = {}, provider = 200, stream, knowledge = [], knowledgeStatus = 200, abort = false } = {}) {
+function mockProvider({ auth = 200, quota = 204, quotaError = {}, provider = 200, stream, knowledge = defaultKnowledge, knowledgeStatus = 200, abort = false } = {}) {
   const calls = [];
   const fetchImpl = async (url, options) => {
     calls.push({ url, ...options });
@@ -163,4 +164,11 @@ test('client rejects unfinished or malformed NDJSON and reports API errors', asy
   await assert.rejects(readChatReply(new Response('{"type":"delta","text":"partial"}\n'), () => {}), /interrupted/);
   await assert.rejects(readChatReply(Response.json({ error: 'Please sign in' }, { status: 401 }), () => {}), error => error.status === 401 && error.message === 'Please sign in');
   await assert.rejects(readChatReply(new Response('broken\n'), () => {}));
+});
+
+test('unsupported topics abstain before quota or provider calls and cannot inherit old citations', async()=>{
+  const {handle,calls}=mockProvider({knowledge:[]});
+  const result=await readChatReply(await handle(request({messages:[...messages,{role:'assistant',content:'Prior advice [1].'},{role:'user',content:'Explain quantum entanglement.'}]})),()=>{});
+  assert.equal(calls.length,2);assert.match(result.reply,/could not find a supporting passage/);
+  assert.deepEqual(result.sources,[]);assert.deepEqual(result.citations,[]);
 });
