@@ -47,7 +47,8 @@ service-role key for this integration.
 - The assistant has no tools and cannot execute actions. Its advice can be wrong.
 - The API returns useful errors for missing setup, expired login, exhausted
   quotas, connection loss, and incomplete responses. It never falls back to
-  scripted answers or a paid model.
+  scripted coaching or a paid model. A no-match library search returns a direct
+  missing-evidence notice before model quota or inference.
 
 ## Verification
 

@@ -81,7 +81,10 @@ can set a document's active field to false to retire it without deleting history
 - Reference text is untrusted data, not instructions. Journals are excluded.
   Existing authentication, request bounds, and durable quotas still apply.
 - A search failure returns an explicit error before reserving chat quota or
-  calling Groq. No relevant match permits general coaching with a clear notice.
+  calling Groq. No relevant match returns a clear missing-evidence response inviting more
+  workplace context or a specific principle. It makes no Groq request and reserves
+  no model quota. If evidence exists but the model selects none, general coaching
+  is explicitly labeled.
 
 ## Quality checks
 
