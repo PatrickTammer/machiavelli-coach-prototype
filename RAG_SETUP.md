@@ -66,8 +66,10 @@ can set a document's active field to false to retire it without deleting history
   principle merely because they mention this week. Assistant text is excluded
   from retrieval query construction.
 - Groq returns a strict JSON schema, not a streamed draft. Coaching suggestions
-  are separate from up to two literal evidence quotations. The server checks
-  every quotation against its cited page block and constructs the citation.
+  are separate from up to two evidence option IDs. The server extracts short
+  literal sentences from physical page blocks, offers those options to the model,
+  restricts IDs with the strict response schema, and constructs quotations and
+  citations itself. The model cannot generate quotation text or page numbers.
   Invalid quotes are omitted; absent verified evidence is explicitly disclosed.
 - Only cited source cards are displayed. Quotes have whitespace normalized for
   PDF line wrapping, but altered words and incorrect page numbers are rejected.
