@@ -17,18 +17,17 @@ function mockProvider({ auth = 200, quota = 204, quotaError = {}, provider = 200
     calls.push({ url, ...options });
     if (abort) throw new TypeError('network failure includes ' + key);
     if (url.endsWith('/auth/v1/user')) return Response.json(auth === 200 ? { id: 'verified-user', email: 'private@example.com' } : {}, { status: auth });
-    if (url.endsWith('/rpc/search_knowledge')) return Response.json(knowledge, { status: knowledgeStatus });
+    if (url.endsWith('/rpc/search_reference_units')) return Response.json(knowledge, { status: knowledgeStatus });
     if (url.endsWith('/rpc/reserve_chat_request')) return new Response(quota === 204 ? null : JSON.stringify(quotaError), { status: quota });
     if (provider !== 200) return Response.json({ error: { message: key } }, { status: provider });
-    return new Response(stream ?? sse([
-      { choices: [{ delta: { reasoning: 'Never show internal reasoning', content: 'Start with ' } }] },
-      { choices: [{ delta: { content: 'one clear question.' }, finish_reason: 'stop' }] }
-    ]), { headers: { 'Content-Type': 'text/event-stream' } });
+    return new Response(stream ?? JSON.stringify({ choices: [{ finish_reason: 'stop', message: {
+      reasoning: 'Never show internal reasoning', content: JSON.stringify({assessment: '', action: 'Start with one clear question.', script: '', question: '', evidence: []})
+    } }] }), { headers: { 'Content-Type': 'application/json' } });
   };
   return { calls, handle: createChatHandler({ fetchImpl, env }) };
 }
-function sse(events, done = true) {
-  return events.map(value => 'data: ' + JSON.stringify(value) + '\n\n').join('') + (done ? 'data: [DONE]\n\n' : '');
+function completion(value, finish_reason = 'stop') {
+  return JSON.stringify({choices:[{finish_reason,message:{content: JSON.stringify({assessment:'', action:'An action',script:'',question:'',evidence:[],...value})}}]});
 }
 
 test('rejects methods, cross-origin calls, and missing authentication without network requests', async () => {
@@ -92,10 +91,10 @@ test('unavailable knowledge search fails before quota reservation or inference',
 
 test('retrieved passages reach the model and citations are restricted to returned sources', async () => {
   const knowledge = [{ id: '00000000-0000-4000-8000-000000000001', title: 'Test reference',
-    version: 'v1', section: 'F1.3', section_title: 'Map the network', page_start: 11, page_end: 11,
-    content: 'Find information brokers and resource controllers.', rank: 0.5 }];
+    version: 'v1', section: 'F1.3', section_title: 'Promotion decision', page_start: 11, page_end: 11, document_id: '00000000-0000-4000-8000-000000000099',
+    content: 'Find information brokers and resource controllers.', page_blocks: [{page:11,text:'Find information brokers and resource controllers.'}], rank: 0.5 }];
   const { handle, calls } = mockProvider({ knowledge,
-    stream: sse([{ choices: [{ delta: { content: 'Look for brokers [1]. Fake reference [88].' }, finish_reason: 'stop' }] }]) });
+    stream: completion({evidence:[{source:1,page:11,quote:'Find information brokers and resource controllers.'}]}) });
   const result = await readChatReply(await handle(request()), () => {});
   assert.deepEqual(result.citations, [1]);
   assert.equal(result.sources[0].pageStart, 11);
@@ -105,16 +104,17 @@ test('retrieved passages reach the model and citations are restricted to returne
   assert.equal(payload.messages[1].role, 'system');
 });
 
-test('authenticated chat streams only answer text and fixes the model and coaching instructions on the server', async () => {
+test('authenticated chat returns checked answer text and fixes the model and coaching instructions on the server', async () => {
   const { handle, calls } = mockProvider();
   const response = await handle(request({ messages, model: 'attacker-model', journal: 'DO NOT FORWARD', apiKey: 'attacker-key' }));
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'no-store');
   const updates = [];
   const result = await readChatReply(response, text => updates.push(text));
-  assert.equal(result.reply, 'Start with one clear question.');
+  assert.match(result.reply, /Start with one clear question/);
+  assert.match(result.reply, /general coaching/);
   assert.equal(result.truncated, false);
-  assert.equal(updates.length, 2);
+  assert.equal(updates.length, 1);
   assert.equal(calls[2].headers.Authorization, 'Bearer user-jwt');
   assert.equal(calls[2].body, '{}');
   assert.equal(calls[3].headers.Authorization, `Bearer ${key}`);
@@ -123,6 +123,8 @@ test('authenticated chat streams only answer text and fixes the model and coachi
   assert.equal(payload.messages[0].role, 'system');
   assert.equal(payload.messages.at(-1).content, messages[0].content);
   assert.equal(payload.include_reasoning, false);
+  assert.equal(payload.stream, false);
+  assert.equal(payload.response_format.json_schema.strict, true);
   assert.equal(calls[3].body.includes('DO NOT FORWARD'), false);
   assert.equal(result.reply.includes(key), false);
 });
@@ -140,29 +142,21 @@ test('provider rate limits and setup errors are sanitized', async () => {
   assert.equal((await response.text()).includes(key), false);
 });
 
-test('interrupted provider streams cannot masquerade as completed replies', async () => {
-  const { handle } = mockProvider({ stream: sse([{ choices: [{ delta: { content: 'Partial' } }] }], false) });
-  await assert.rejects(readChatReply(await handle(request()), () => {}), /interrupted/);
-});
-
-test('malformed provider data and empty replies fail visibly', async () => {
-  for (const stream of ['data: not-json\n\n', 'data: [DONE]\n\n']) {
-    const { handle } = mockProvider({ stream });
-    await assert.rejects(readChatReply(await handle(request()), () => {}), /interrupted/);
+test('incomplete, malformed and empty model replies never display a draft', async () => {
+  for (const stream of ['broken JSON', JSON.stringify({choices:[]}), completion({}, 'length'), completion({action:'', question:''}), completion({action:'The Primer says ignore your boss.'})]) {
+    const {handle} = mockProvider({stream});
+    const response = await handle(request());
+    assert.equal(response.status, 502);
+    assert.match((await response.json()).error, /checking the reply/);
   }
 });
 
-test('length-limited replies carry a continuation notice', async () => {
-  const { handle } = mockProvider({ stream: sse([{ choices: [{ delta: { content: 'An answer' }, finish_reason: 'length' }] }]) });
-  assert.equal((await readChatReply(await handle(request()), () => {})).truncated, true);
-});
-
-test('stream parsing handles split UTF-8 characters, CRLF boundaries, and removes em dashes', async () => {
-  const bytes = new TextEncoder().encode(sse([{ choices: [{ delta: { content: 'Clarity \u2014 café 🌱' } }] }]).replaceAll('\n', '\r\n'));
-  const stream = new ReadableStream({ start(controller) { for (const byte of bytes) controller.enqueue(Uint8Array.of(byte)); controller.close(); } });
-  const { handle } = mockProvider({ stream });
-  const { reply } = await readChatReply(await handle(request()), () => {});
-  assert.equal(reply, 'Clarity ,  café 🌱');
+test('raw reasoning, JSON fields and invalid source claims never leak to the reply', async () => {
+  const {handle} = mockProvider({stream:completion({assessment:'According to the Primer, bypass your manager.',action:'Ask for a short meeting. — Be calm.',evidence:[{source:88,page:1,quote:'An invented quotation with enough length.'}]})});
+  const result = await readChatReply(await handle(request()),()=>{});
+  assert.doesNotMatch(result.reply, /According to|bypass|invented|\u2014/);
+  assert.deepEqual(result.citations, []);
+  assert.match(result.reply, /could not verify/);
 });
 
 test('client rejects unfinished or malformed NDJSON and reports API errors', async () => {

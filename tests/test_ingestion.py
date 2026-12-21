@@ -6,7 +6,7 @@ import uuid
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ingest_knowledge import clean_page, chunks_of, passages, create_import, sql_literal
+from ingest_knowledge import clean_page, chunks_of, passages, create_import, sql_literal, knowledge_units
 
 
 class IngestionTests(unittest.TestCase):
@@ -44,6 +44,26 @@ class IngestionTests(unittest.TestCase):
             self.assertEqual(json.loads((output / 'manifest.json').read_text())['skipped_pages'], [1])
             changed = create_import(pages, b'changed-pdf', 'Resource', 'resource', 'v2', output)
             self.assertNotEqual(first['id'], changed['id'])
+
+    def test_complete_principle_keeps_tail_and_exact_page_map(self):
+        pages = [{'page': 41, 'text': 'F4.4 - Sponsorship\nPRINCIPLE: Recruit sponsors.\nAsk for guidance.'},
+                 {'page': 42, 'text': 'Before advocacy. See F9.7.\nF4.5 - Agenda\nPRINCIPLE: Set it.'}]
+        rows = knowledge_units(pages, str(uuid.uuid4()))
+        self.assertEqual(rows[0]['page_start'], 41)
+        self.assertEqual(rows[0]['page_end'], 42)
+        self.assertIn('Before advocacy.', rows[0]['content'])
+        blocks = json.loads(rows[0]['page_blocks'])
+        self.assertEqual([block['page'] for block in blocks], [41, 42])
+        self.assertEqual('\n\n'.join(block['text'] for block in blocks), rows[0]['content'])
+        self.assertEqual(json.loads(rows[0]['cross_references']), ['F9.7'])
+        self.assertNotIn('Set it.', rows[0]['content'])
+
+    def test_wrapped_heading_and_generic_resource(self):
+        pages = [{'page': 1, 'text': 'F1.1 - A wrapped\nheading continues\nPRINCIPLE: Body.'}]
+        rows = knowledge_units(pages, str(uuid.uuid4()))
+        self.assertEqual(rows[0]['section_title'], 'A wrapped heading continues')
+        generic = knowledge_units([{'page': 1, 'text': 'A document.'}, {'page': 2, 'text': 'Another page.'}], str(uuid.uuid4()))
+        self.assertEqual(len(generic), 2)
 
     def test_sql_values_are_quoted(self):
         self.assertEqual(sql_literal("'); drop table t; --"), "'''); drop table t; --'")
