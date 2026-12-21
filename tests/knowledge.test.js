@@ -11,8 +11,10 @@ const row = (id, page = 11, fields = {}) => ({ id: `00000000-0000-4000-8000-${St
 
 test('retrieval expands useful vocabulary without allowing query syntax injection', () => {
   const query = retrievalQuery([{ role: 'user', content: 'Who decides? My boss says "OR"; DROP TABLE; -- F6b.2' }]);
-  assert.match(query, /f6b\.2/); assert.match(query, /manager/); assert.match(query, /network/);
+  assert.equal(query, 'f6b.2');
   assert.doesNotMatch(query, /[;"-]/);
+  const expanded = retrievalQuery([{ role: 'user', content: 'Who decides? My boss is unclear.' }]);
+  assert.match(expanded, /manager/); assert.match(expanded, /network/);
 });
 
 test('follow-ups use preceding user context and ignore assistant-generated suggestions', () => {
@@ -27,6 +29,17 @@ test('American recognition queries also match the Primer British spelling', () =
   assert.match(query, /recognised/);
   assert.match(query, /career/);
   assert.doesNotMatch(query, /getting|\bget\b/);
+});
+
+test('explicit principle requests ignore generic citation wording', () => {
+  assert.equal(retrievalQuery([{ role: 'user', content: 'What does F4.4 in the Primer say about sponsorship? Cite the supporting passage.' }]), 'f4.4');
+});
+
+test('a new short topic does not inherit a previous principle request', () => {
+  const query = retrievalQuery([{ role: 'user', content: 'Explain F4.4 sponsorship.' },
+    { role: 'assistant', content: 'A sponsor advocates.' },
+    { role: 'user', content: 'What does the Primer say about quantum entanglement?' }]);
+  assert.equal(query, 'quantum OR entanglement');
 });
 
 test('search uses the signed-in identity, bounds sources, and removes overlapping page matches', async () => {
