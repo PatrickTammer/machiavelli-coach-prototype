@@ -11,12 +11,13 @@ function request(data = { messages }, headers = {}, method = 'POST') {
     'Content-Type': 'application/json', Authorization: 'Bearer user-jwt', Origin: 'https://beta.example', ...headers
   }, ...(method === 'POST' ? { body: typeof data === 'string' ? data : JSON.stringify(data) } : {}) });
 }
-function mockProvider({ auth = 200, quota = 204, quotaError = {}, provider = 200, stream, abort = false } = {}) {
+function mockProvider({ auth = 200, quota = 204, quotaError = {}, provider = 200, stream, knowledge = [], knowledgeStatus = 200, abort = false } = {}) {
   const calls = [];
   const fetchImpl = async (url, options) => {
     calls.push({ url, ...options });
     if (abort) throw new TypeError('network failure includes ' + key);
     if (url.endsWith('/auth/v1/user')) return Response.json(auth === 200 ? { id: 'verified-user', email: 'private@example.com' } : {}, { status: auth });
+    if (url.endsWith('/rpc/search_knowledge')) return Response.json(knowledge, { status: knowledgeStatus });
     if (url.endsWith('/rpc/reserve_chat_request')) return new Response(quota === 204 ? null : JSON.stringify(quotaError), { status: quota });
     if (provider !== 200) return Response.json({ error: { message: key } }, { status: provider });
     return new Response(stream ?? sse([
@@ -70,7 +71,7 @@ test('daily and minute limits deny requests before inference', async () => {
     const { handle, calls } = mockProvider({ quota: 400, quotaError: { code: 'P0001', message } });
     const response = await handle(request());
     assert.equal(response.status, 429);
-    assert.equal(calls.length, 2);
+    assert.equal(calls.length, 3);
     assert.equal(response.headers.get('retry-after'), '60');
   }
 });
@@ -78,7 +79,30 @@ test('daily and minute limits deny requests before inference', async () => {
 test('missing quota migration fails closed and does not consume provider tokens', async () => {
   const { handle, calls } = mockProvider({ quota: 404 });
   assert.equal((await handle(request())).status, 503);
+  assert.equal(calls.length, 3);
+});
+
+test('unavailable knowledge search fails before quota reservation or inference', async () => {
+  const { handle, calls } = mockProvider({ knowledgeStatus: 503 });
+  const response = await handle(request());
+  assert.equal(response.status, 503);
   assert.equal(calls.length, 2);
+  assert.match((await response.json()).error, /reference library/);
+});
+
+test('retrieved passages reach the model and citations are restricted to returned sources', async () => {
+  const knowledge = [{ id: '00000000-0000-4000-8000-000000000001', title: 'Test reference',
+    version: 'v1', section: 'F1.3', section_title: 'Map the network', page_start: 11, page_end: 11,
+    content: 'Find information brokers and resource controllers.', rank: 0.5 }];
+  const { handle, calls } = mockProvider({ knowledge,
+    stream: sse([{ choices: [{ delta: { content: 'Look for brokers [1]. Fake reference [88].' }, finish_reason: 'stop' }] }]) });
+  const result = await readChatReply(await handle(request()), () => {});
+  assert.deepEqual(result.citations, [1]);
+  assert.equal(result.sources[0].pageStart, 11);
+  assert.doesNotMatch(result.reply, /\[88\]/);
+  const payload = JSON.parse(calls.at(-1).body);
+  assert.match(payload.messages[1].content, /Find information brokers/);
+  assert.equal(payload.messages[1].role, 'system');
 });
 
 test('authenticated chat streams only answer text and fixes the model and coaching instructions on the server', async () => {
@@ -91,15 +115,15 @@ test('authenticated chat streams only answer text and fixes the model and coachi
   assert.equal(result.reply, 'Start with one clear question.');
   assert.equal(result.truncated, false);
   assert.equal(updates.length, 2);
-  assert.equal(calls[1].headers.Authorization, 'Bearer user-jwt');
-  assert.equal(calls[1].body, '{}');
-  assert.equal(calls[2].headers.Authorization, `Bearer ${key}`);
-  const payload = JSON.parse(calls[2].body);
+  assert.equal(calls[2].headers.Authorization, 'Bearer user-jwt');
+  assert.equal(calls[2].body, '{}');
+  assert.equal(calls[3].headers.Authorization, `Bearer ${key}`);
+  const payload = JSON.parse(calls[3].body);
   assert.equal(payload.model, 'openai/gpt-oss-20b');
   assert.equal(payload.messages[0].role, 'system');
   assert.equal(payload.messages.at(-1).content, messages[0].content);
   assert.equal(payload.include_reasoning, false);
-  assert.equal(calls[2].body.includes('DO NOT FORWARD'), false);
+  assert.equal(calls[3].body.includes('DO NOT FORWARD'), false);
   assert.equal(result.reply.includes(key), false);
 });
 
