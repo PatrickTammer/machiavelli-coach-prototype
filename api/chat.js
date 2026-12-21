@@ -1,6 +1,6 @@
-import { groqEvents } from '../lib/groq-stream.js';
-import { COACHING_PROMPT } from '../lib/coaching-prompt.js';
-import { retrieveKnowledge, knowledgeContext, validatedAnswer } from '../lib/knowledge.js';
+import { COACHING_RESPONSE_FORMAT, renderCoachingResponse } from '../lib/coaching-response.js';
+import { COACHING_PROMPT } from '../lib/coaching-prompt-v2.js';
+import { retrieveKnowledge, knowledgeContext } from '../lib/knowledge-v2.js';
 
 const PUBLIC_SUPABASE_URL = 'https://xejtafyxfplzunuqolvz.supabase.co';
 const PUBLIC_SUPABASE_KEY = 'sb_publishable_2YTRK9fux_7_rG8k32x-zw_QK_3dP8l';
@@ -101,39 +101,32 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
         headers: { Authorization: `Bearer ${env.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: MODEL, messages: [{ role: 'system', content: COACHING_PROMPT },
           { role: 'system', content: knowledgeContext(sources) }, ...messages],
-          max_completion_tokens: 1200, reasoning_effort: 'low', include_reasoning: false, stream: true })
+          max_completion_tokens: 1800, reasoning_effort: 'low', include_reasoning: false,
+          response_format: COACHING_RESPONSE_FORMAT, stream: false })
       });
       if (upstream.status === 429) return failure(429, 'The AI service has reached its free allowance. Please try again later.', { 'Retry-After': '60' });
       if (upstream.status === 401 || upstream.status === 403) return failure(503, 'Velli is being set up. Please try again soon.');
-      if (!upstream.ok || !upstream.body) return failure(502, 'Velli could not reply. Please try again.');
+      if (!upstream.ok) return failure(502, 'Velli could not reply. Please try again.');
     } catch {
       aborter.abort();
       return failure(503, 'Velli could not connect. Please try again.');
     }
-    const encoder = new TextEncoder();
-    let cancelled = false;
-    const body = new ReadableStream({
-      async start(controller) {
-        try {
-          controller.enqueue(encoder.encode(JSON.stringify({ type: 'sources', sources }) + '\n'));
-          let answer = '';
-          for await (const event of groqEvents(upstream.body)) {
-            if (cancelled) return;
-            if (event.type === 'delta') answer += event.text;
-            if (event.type === 'done') Object.assign(event, validatedAnswer(answer, sources));
-            controller.enqueue(encoder.encode(JSON.stringify(event) + '\n'));
-          }
-        } catch {
-          if (!cancelled) controller.enqueue(encoder.encode(JSON.stringify({ type: 'error', error: 'The reply was interrupted. Please resend your message.' }) + '\n'));
-        } finally {
-          aborter.abort();
-          if (!cancelled) controller.close();
-        }
-      },
-      cancel() { cancelled = true; aborter.abort(); }
-    });
-    return new Response(body, { headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8',
-      'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Accel-Buffering': 'no' } });
+    try {
+      const payload = await upstream.json();
+      const choice = payload.choices?.[0];
+      if (choice?.finish_reason !== 'stop') throw new Error('Incomplete response');
+      const result = renderCoachingResponse(choice.message?.content, sources);
+      // No unvalidated draft, JSON, or model-generated citation reaches the browser.
+      const events = [{ type: 'sources', sources: sources.filter(source => result.citations.includes(source.number)) },
+        { type: 'delta', text: result.text }, { type: 'done', ...result, truncated: false }];
+      return new Response(events.map(event => JSON.stringify(event)).join('\n') + '\n', {
+        headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8',
+          'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
+      });
+    } catch {
+      return failure(502, 'Velli could not finish checking the reply. Please try again.');
+    } finally { aborter.abort(); }
+
   };
 }
 
