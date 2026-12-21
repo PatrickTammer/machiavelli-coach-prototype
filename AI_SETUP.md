@@ -2,7 +2,7 @@
 
 The beta uses `openai/gpt-oss-20b` through a Groq Free account. The browser calls
 `/api/chat` on its own Vercel origin. The function verifies the user's Supabase
-JWT, reserves durable quota, and streams answer text. It does not expose the Groq
+JWT, reserves durable quota, and returns answer text. It does not expose the Groq
 key or read journal entries. No new npm dependencies are required.
 
 ## Enable the beta
@@ -19,7 +19,7 @@ key or read journal entries. No new npm dependencies are required.
 5. In Groq Console's Data Controls, enable Zero Data Retention. Normal inference
    still transmits chat content to Groq; do not describe the service as local.
 6. Sign into the beta preview, open **Talk it through**, and send a non-sensitive
-   test message. Confirm that replies stream and a follow-up uses prior context.
+   test message. Confirm that a checked reply appears and a follow-up uses prior context.
 
 The production/main site is separate and is not changed by this beta setup.
 The function defaults to the public Supabase URL/key in the existing beta. If
@@ -46,16 +46,18 @@ service-role key for this integration.
   Review hosting/provider platform logging and retention separately.
 - The assistant has no tools and cannot execute actions. Its advice can be wrong.
 - The API returns useful errors for missing setup, expired login, exhausted
-  quotas, connection loss, and interrupted streams. It never falls back to
+  quotas, connection loss, and incomplete responses. It never falls back to
   scripted answers or a paid model.
 
 ## Verification
 
 Run `npm test` with Node.js 24. Tests use fake credentials and mocked network
 responses to check authentication, message validation, quota enforcement,
-provider errors, streaming boundaries, and interrupted replies. A real Groq
+provider errors, exact-quote validation, and incomplete replies. A real Groq
 response still needs the deployed secret, SQL migration, and a signed-in browser.
 
 Official references: [Groq rate limits](https://console.groq.com/docs/rate-limits),
 [Groq data controls](https://console.groq.com/docs/your-data),
 [Vercel functions](https://vercel.com/docs/functions/runtimes/node-js).
+
+Retrieval v2 requires `supabase/knowledge-v2.sql` and a private units.csv import before deployment. See RAG_SETUP.md for the quality benchmark and quote validation. Groq strict structured output uses one non-streaming call; the server validates and formats evidence before returning NDJSON to the existing chat client.

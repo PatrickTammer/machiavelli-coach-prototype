@@ -91,6 +91,64 @@ def write_csv(path, rows):
         writer.writerows(rows)
 
 
+def knowledge_units(pages, document_id, skip_pages=frozenset()):
+    """Keep a principle intact across pages, with an exact page map for quotations.
+
+    Non-principle material stays in page-sized units. No overlapping chunks are
+    concatenated, so the resulting text has no duplicated overlap or missing tail.
+    """
+    heading = re.compile(r'^(F\d{1,2}[ab]?\.\d{1,2}|MODULE M\d{1,2}[ab]?|FM\d{1,2})\s*[-:]\s*(.+)$', re.I)
+    rows, current = [], None
+
+    def flush():
+        nonlocal current
+        if not current:
+            return
+        blocks = current.pop('blocks')
+        content = '\n\n'.join(block['text'] for block in blocks)
+        if len(content) > 20000:
+            raise ValueError('A reference unit exceeds 20000 characters; add a meaningful section boundary.')
+        references = sorted(set(re.findall(r'\bF\d{1,2}[ab]?\.\d{1,2}\b', content, re.I)) - {current['section']})
+        ordinal = len(rows)
+        rows.append({'id': str(uuid.uuid5(uuid.UUID(document_id), f'unit:{ordinal}')),
+                     'document_id': document_id, 'ordinal': ordinal, **current,
+                     'page_start': blocks[0]['page'], 'page_end': blocks[-1]['page'],
+                     'content': content, 'page_blocks': json.dumps(blocks, ensure_ascii=False),
+                     'cross_references': json.dumps(references)})
+        current = None
+
+    for page in pages:
+        if page['page'] in skip_pages:
+            flush()
+            continue
+        text = clean_page(page['text'])
+        if not text:
+            continue
+        # A generic resource without principle headings remains page based.
+        if current and not re.fullmatch(r'F\d{1,2}[ab]?\.\d{1,2}', current['section'], re.I):
+            flush()
+        for line in text.splitlines():
+            match = heading.match(line.strip())
+            if match or line.strip().startswith('VOLUME '):
+                flush()
+                current = {'section': match.group(1) if match else '',
+                           'section_title': match.group(2).strip() if match else line.strip(), 'blocks': []}
+            if current is None:
+                current = {'section': '', 'section_title': 'Reference', 'blocks': []}
+            if not current['blocks'] or current['blocks'][-1]['page'] != page['page']:
+                current['blocks'].append({'page': page['page'], 'text': ''})
+            block = current['blocks'][-1]
+            block['text'] += ('\n' if block['text'] else '') + line
+        # Complete heading continuations without pulling body text into the title.
+        if re.fullmatch(r'F\d{1,2}[ab]?\.\d{1,2}', current['section'], re.I):
+            first = current['blocks'][0]['text']
+            if 'PRINCIPLE:' in first:
+                header = first.split('PRINCIPLE:', 1)[0]
+                current['section_title'] = re.sub(r'^F\d{1,2}[ab]?\.\d{1,2}\s*[-:]\s*', '', header, flags=re.I).replace('\n', ' ').strip()[:300]
+    flush()
+    return rows
+
+
 def sql_literal(value):
     if isinstance(value, bool):
         return 'true' if value else 'false'
@@ -105,11 +163,13 @@ def create_import(pages, pdf_bytes, title, slug, version, output, priority=50, s
     document = {'id': document_id, 'slug': slug, 'title': title, 'version': version,
                 'sha256': checksum, 'page_count': len(pages), 'priority': priority, 'active': True}
     rows = passages(pages, document_id, skip_pages)
+    units = knowledge_units(pages, document_id, skip_pages)
     if not rows:
         raise ValueError('No readable passages. A scanned PDF needs OCR before import.')
     output.mkdir(parents=True, exist_ok=True)
     write_csv(output / 'documents.csv', [document])
     write_csv(output / 'chunks.csv', rows)
+    write_csv(output / 'units.csv', units)
     # SQL is repeatable and retires prior versions atomically. Keep it private.
     statements = ['begin;', 'set local standard_conforming_strings = on;',
                   f'update public.knowledge_documents set active = false where slug = {sql_literal(slug)};']
@@ -120,9 +180,12 @@ def create_import(pages, pdf_bytes, title, slug, version, output, priority=50, s
     columns = ', '.join(rows[0])
     values = ',\n'.join('(' + ', '.join(sql_literal(value) for value in row.values()) + ')' for row in rows)
     statements.append(f'insert into public.knowledge_chunks ({columns}) values\n{values}\non conflict (id) do nothing;')
+    columns = ', '.join(units[0])
+    values = ',\n'.join('(' + ', '.join(sql_literal(value) for value in row.values()) + ')' for row in units)
+    statements.append(f'insert into public.knowledge_units ({columns}) values\n{values}\non conflict (id) do update set content = excluded.content, page_blocks = excluded.page_blocks, cross_references = excluded.cross_references;')
     statements.append('commit;')
     (output / 'import.private.sql').write_text('\n'.join(statements), encoding='utf-8')
-    manifest = {**document, 'chunk_count': len(rows), 'indexed_pages': sorted({row['page_start'] for row in rows}),
+    manifest = {**document, 'chunk_count': len(rows), 'unit_count': len(units), 'indexed_pages': sorted({row['page_start'] for row in rows}),
                 'skipped_pages': sorted(skip_pages), 'citation_pages': '1-based physical PDF pages',
                 'typography': 'Em dashes normalized to hyphens; soft line-break hyphenation joined.'}
     (output / 'manifest.json').write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
