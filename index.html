@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-design="navy">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#f5f7f6" />
+  <meta name="theme-color" content="#f5f6fa" />
   <title>Machiavelli | Career coach prototype</title>
   <link rel="icon" type="image/png" href="./assets/machiavelli-prince.png" />
   <style>
@@ -422,16 +422,7 @@
       .account-details > div { grid-template-columns: 1fr; gap: 4px; }
     }
   </style>
-  <script>
-    if (new URLSearchParams(location.search).get('design') === 'navy') {
-      document.documentElement.dataset.design = 'navy';
-      const theme = document.createElement('link');
-      theme.rel = 'stylesheet';
-      theme.href = './navy-theme.css';
-      theme.setAttribute('blocking', 'render');
-      document.head.append(theme);
-    }
-  </script>
+  <link rel="stylesheet" href="./navy-theme.css" />
 </head>
 <body>
   <div class="app">
