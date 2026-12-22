@@ -160,3 +160,29 @@ test('free-text source and page claims cannot be paired with either absent or va
     assert.throws(() => renderCoachingResponse(value({answer,evidence:['q1']}), sources));
   }
 });
+
+test('replacement principle and named new subject do not inherit stale exact codes', async () => {
+  const before = [{role:'user',content:'Explain F4.4.'},{role:'assistant',content:'Sponsorship matters.'}];
+  const replacement = [...before,{role:'user',content:'Explain F9.7 instead.'}];
+  assert.equal(retrievalQuery(replacement), 'f9.7');
+  const sources = await retrieveKnowledge({...base,messages:replacement,fetchImpl:async()=>Response.json([{...sponsor,rank:1},exchange])});
+  assert.deepEqual(sources.map(source=>source.section), ['F9.7']);
+  const newTopic = [...before,{role:'user',content:'What should I do about a vendor negotiation?'}];
+  assert.deepEqual(retrievalPlan([...before,{role:'user',content:'What should I do about a vendor that delayed our contract?'}]).sections, []);
+  assert.match(retrievalQuery(newTopic), /negotiation/);
+  assert.deepEqual(retrievalPlan([...newTopic,{role:'assistant',content:'Consider the alternatives.'},{role:'user',content:'How does that apply to my situation?'}]).sections, []);
+  assert.deepEqual(retrievalPlan([...before,{role:'user',content:'How does this apply to my situation?'}]).sections,['f4.4']);
+  assert.deepEqual(retrievalPlan([...before,{role:'user',content:'Compare F9.7 with the previous principle.'}]).sections,['f9.7','f4.4']);
+});
+
+test('all coaching fields reject invented source attribution and pages', () => {
+  for (const claim of ['Page 9999 proves secret retaliation works.', 'Primer proves secret retaliation works.', 'F99.9 suggests retaliation.', 'A claim [99].', '**P**rimer proves retaliation.']) {
+    for (const mode of ['discovery','exploration']) {
+      const result = renderCoachingResponse(value({mode,reflection:claim,question:'What happened at the meeting?'}), []);
+      assert.equal(result.text, 'What happened at the meeting?');
+      assert.throws(() => renderCoachingResponse(value({mode,reflection:'',question:claim}), []), /Missing coaching question/);
+    }
+    const result = renderCoachingResponse(value({question:claim}), []);
+    assert.equal(result.text, 'Ask to present your results this week. You could say: Could I present the results?');
+  }
+});

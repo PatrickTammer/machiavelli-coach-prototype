@@ -133,3 +133,49 @@ test('independent PCM duration checks reject fact-chunk spoofing or inconsistent
   assert.ok(calls.every(call=>call.url.endsWith('/auth/v1/user')));
   assert.equal((await handle(request({audio:wav(1,8000),headers}))).status,200);
 });
+
+// The Chrome fixture contains one finite cluster of genuine Opus packets at
+// timestamp zero. Repeat that cluster, preserving packet bytes and offsets.
+function repeatedWebm(declaredMs, clusterCount, advanceTimestamps = true) {
+  const original = recordings.webm;
+  const start = original.indexOf(Buffer.from('1f43b6750100000000000d4d','hex'));
+  assert.ok(start > 0);
+  const end = start + 12 + 0xd4d;
+  const prefix = Buffer.from(original.subarray(0,start));
+  const duration = prefix.indexOf(Buffer.from('448984','hex')) + 3;
+  prefix.writeFloatBE(declaredMs, duration);
+  const clusters = Array.from({length:clusterCount},(_, index) => {
+    const body = Buffer.from(original.subarray(start + 12,end));
+    assert.deepEqual(body.subarray(0,3), Buffer.from('e78100','hex'));
+    const time = Buffer.from('e78400000000','hex');
+    time.writeUInt32BE(advanceTimestamps ? index * 360 : 0,2);
+    const payload = Buffer.concat([time,body.subarray(3)]);
+    const head = Buffer.from('1f43b6750100000000000000','hex');
+    head.writeUIntBE(payload.length,6,6);
+    return Buffer.concat([head,payload]);
+  });
+  const data = Buffer.concat([prefix,...clusters]);
+  data.writeUIntBE(data.length-48,42,6);
+  return data;
+}
+
+test('WebM packet duration and cluster timeline are checked independently of declared duration', async () => {
+  const {calls,handle} = provider();
+  for (const audio of [repeatedWebm(90000,250), repeatedWebm(360,250), repeatedWebm(360,250,false)]) {
+    assert.equal((await handle(request({audio}))).status,413);
+  }
+  assert.ok(calls.every(call=>call.url.endsWith('/auth/v1/user')));
+  const streaming = Buffer.from(recordings.webm);
+  // Unknown-size segment is emitted by MediaRecorder without finalized headers.
+  streaming.fill(0xff,41,48); streaming[40] = 0x01;
+  assert.equal((await handle(request({audio:streaming}))).status,200);
+  const clusterOffset = streaming.indexOf(Buffer.from('1f43b6750100000000000d4d','hex'));
+  streaming.fill(0xff,clusterOffset+5,clusterOffset+12);
+  streaming[clusterOffset+4] = 0x01;
+  const durationOffset = streaming.indexOf(Buffer.from('448984','hex'));
+  // Replace the duration with an identically sized Void element.
+  Buffer.from('ec850000000000','hex').copy(streaming,durationOffset);
+  assert.equal((await handle(request({audio:streaming}))).status,200);
+  assert.equal((await handle(request({audio:repeatedWebm(360,10)}))).status,415);
+  assert.equal((await handle(request({audio:repeatedWebm(720,2)}))).status,200);
+});

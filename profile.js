@@ -11,6 +11,7 @@ let profileVersion = null;
 let loading = Promise.resolve();
 let revision = 0;
 let draftRevision = 0;
+const fieldRevisions = new Map();
 const pendingSaves = new Map();
 
 for (const form of forms) {
@@ -25,7 +26,7 @@ for (const form of forms) {
     input.placeholder = definition.placeholder;
     input.autocomplete = 'off';
     input.addEventListener('input', () => {
-      draftRevision++;
+      fieldRevisions.set(definition.key, ++draftRevision);
       for (const other of forms) {
         if (other !== form) other.elements[definition.key].value = input.value;
       }
@@ -59,6 +60,7 @@ function setAccount(id) {
   context = {};
   profileVersion = null;
   draftRevision = 0;
+  fieldRevisions.clear();
   seen = false;
   loaded = false;
   profileLoading = Boolean(id);
@@ -111,7 +113,7 @@ async function refreshConflict(id, generation) {
   }
 }
 
-async function save(nextContext, continueToChat, skip = false) {
+async function save(nextContext, continueToChat, skip = false, clear = false) {
   const id = userId;
   if (!id || profileLoading || pendingSaves.has(id)) return;
   const generation = revision;
@@ -129,7 +131,11 @@ async function save(nextContext, continueToChat, skip = false) {
     profileVersion = savedVersion;
     seen = loaded = true;
     const unchanged = submittedDraft === draftRevision;
-    if (!skip && unchanged) updateForms();
+    if (clear && !unchanged) {
+      const draft = Object.fromEntries(new FormData(forms[1]));
+      const newerFields = Object.fromEntries(Object.entries(draft).filter(([key]) => fieldRevisions.get(key) > submittedDraft));
+      updateForms(newerFields);
+    } else if (!skip && unchanged) updateForms();
     status(skip ? 'Workplace context step skipped.' : unchanged
       ? (Object.keys(nextContext).length ? 'Workplace context saved.' : 'Workplace context cleared.')
       : 'Workplace context saved. You have newer edits to save.');
@@ -153,7 +159,7 @@ for (const form of forms) {
   });
 }
 
-$('clear-context').addEventListener('click', () => save({}, false));
+$('clear-context').addEventListener('click', () => save({}, false, false, true));
 $('skip-context').addEventListener('click', async () => {
   if (profileLoading || pendingSaves.has(userId)) return;
   const generation = revision;

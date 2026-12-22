@@ -7,6 +7,8 @@ const root = path.resolve(__dirname, '..');
 const origin = 'https://machiavelli.test';
 const fixture = `
   let user = { id: 'fixture-A', email: 'fixture-A@example.test' }, authCallback;
+  let initialSessionError = location.search.includes('session-error');
+  if (initialSessionError) user = null;
   const session = () => user ? { user, access_token: 'fixture-token' } : null;
   const profiles = new Map(['fixture-A', 'fixture-B'].map(id => [id, {
     workplace_context: {}, onboarding_seen: true, revision: 0
@@ -16,13 +18,13 @@ const fixture = `
   }]]));
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   window.qa = {
-    readDelay: 0, writeDelay: 0, writeError: false, authError: false, signupDelay: 0, profileDelay: 0,
+    readDelay: 0, readError: false, writeDelay: 0, writeError: false, authError: false, signupDelay: 0, profileDelay: 0,
     change(id) { user = id ? { id, email: id + '@example.test' } : null; authCallback?.('SIGNED_IN', session()); },
     rows, profiles
   };
   window.supabase = { createClient: () => ({
     auth: {
-      getSession: async () => ({data:{session:session()}}),
+      getSession: async () => { if (initialSessionError) { initialSessionError = false; throw new Error('startup session failure'); } return {data:{session:session()}}; },
       onAuthStateChange(callback) {authCallback = callback;},
       signOut: async () => {qa.change(null);return {error:null};},
       signInWithPassword: async () => { if (qa.authError) throw new Error('simulated network failure'); qa.change('fixture-A'); return {data:{session:session()}}; },
@@ -30,7 +32,7 @@ const fixture = `
     },
     from: table => ({
       select: () => ({eq: (_field, owner) => ({
-        order: async () => { const value = [...(rows.get(owner) || [])]; await pause(qa.readDelay); return {data:value}; },
+        order: async () => { const value = [...(rows.get(owner) || [])]; await pause(qa.readDelay); return qa.readError ? {error:{message:"synthetic read failure"}} : {data:value}; },
         maybeSingle: async () => {await pause(qa.profileDelay);return {data:profiles.get(owner) || null};}
       })}),
       insert: value => ({select: () => ({single: async () => {
@@ -49,6 +51,9 @@ const fixture = `
         profiles.set(owner, {...current,...values,revision});
         return {data:{revision}};
       }})})})}),
+      delete: () => ({eq: (_id, widgetId) => ({eq: async (_owner, owner) => {
+        rows.set(owner, (rows.get(owner) || []).filter(row => row.id !== widgetId)); return {error:null};
+      }})}),
       upsert: async value => {
         const fail = qa.writeError; await pause(qa.writeDelay);
         if (fail) return {error:{message:'simulated insert failure'}};
@@ -90,6 +95,15 @@ async function run() {
     page.on('pageerror', error => errors.push(error.message));
     const nav = name => page.locator(`[data-view="${name}"]:visible`).first().click();
     const start = async () => { await page.goto(origin); await page.locator('#beta-auth-gate').waitFor({state:'hidden'}); };
+    await page.goto(origin + '/?session-error');
+    await page.waitForFunction(() => document.querySelector('#beta-status').textContent.includes('Could not connect'));
+    await page.locator('#beta-email').fill('fixture@example.test');
+    await page.locator('#beta-password').fill('testpassword');
+    await page.locator('#beta-submit').click();
+    await page.locator('#beta-auth-gate').waitFor({state:'hidden'});
+    assert.equal(await page.locator('.app').evaluate(app => app.inert), false);
+    assert.equal(await page.evaluate(async () => (await window.MachiavelliAuth.getSession()).userId), 'fixture-A');
+    console.log('Recover from initial session rejection: PASS');
     await start();
     await nav('journal');
     await page.getByText('fixture-A private note').waitFor();
@@ -117,6 +131,21 @@ async function run() {
     assert.equal(await page.locator('#widget-body').inputValue(), 'New draft');
     assert.equal(await page.evaluate(() => qa.rows.get('fixture-B').filter(row => row.title === 'Failed note').length), 1);
     console.log('Failed save, retry and concurrent Journal edits: PASS');
+    await page.evaluate(() => {qa.readError = true; qa.writeDelay = 0;});
+    await page.locator('#widget-title').fill('Saved during read failure');
+    await page.locator('#widget-body').fill('Saved note body');
+    await page.locator('#create-widget').click();
+    await page.getByText('Saved during read failure', {exact:true}).waitFor();
+    await page.waitForFunction(() => !document.querySelector('#create-widget').disabled);
+    assert.equal(await page.locator('#widget-body').inputValue(), '');
+    assert.match(await page.locator('#toast').innerText(), /Could not refresh/);
+    await page.getByRole('button', {name:'Remove Saved during read failure'}).click();
+    await page.getByText('Saved during read failure', {exact:true}).waitFor({state:'detached'});
+    assert.equal(await page.evaluate(() => qa.rows.get('fixture-B').some(row => row.title === 'Saved during read failure')), false);
+    await page.evaluate(() => {qa.readError = false; qa.rows.get('fixture-B').push({id:'new-remote-note',type:'Note', title:'Remote note',content:'Remote note body',created_at:'2026-01-01T00:00:00Z'});});
+    await nav('home'); await nav('journal');
+    await page.getByText('Remote note', {exact:true}).waitFor();
+    console.log('Confirmed Journal writes/deletes survive failed reads, reopening refreshes: PASS');
 
     await page.evaluate(() => {qa.authError = true;qa.change(null);});
     await page.locator('#beta-email').fill('fixture@example.test');
@@ -225,6 +254,16 @@ async function run() {
     await page.waitForFunction(() => !document.querySelector('#account-context-form button[type="submit"]').disabled);
     assert.equal(await job.inputValue(), 'Save during account transition');
     console.log('Profile drafts, serialized saves, revision conflicts and account transitions: PASS');
+    await page.locator('#clear-context').click();
+    await job.fill('Job entered after clearing');
+    await page.waitForFunction(() => !document.querySelector('#clear-context').disabled);
+    assert.deepEqual(await page.evaluate(() => qa.profiles.get('fixture-C').workplace_context), {});
+    assert.equal(await job.inputValue(), 'Job entered after clearing');
+    for (const field of ['organization','manager']) assert.equal(await page.locator(`#account-context-form textarea[name="${field}"]`).inputValue(), '');
+    await saveProfile.click();
+    await page.waitForFunction(() => !document.querySelector('#clear-context').disabled);
+    assert.deepEqual(await page.evaluate(() => qa.profiles.get('fixture-C').workplace_context), {role:'Job entered after clearing'});
+    console.log('Clear profile preserves only edits entered after clear: PASS');
 
     await page.setViewportSize({width:320,height:568}); await nav('home');
     await page.locator('#velli-toggle').click();

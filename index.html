@@ -696,6 +696,7 @@
       navButtons.forEach(b => b.classList.toggle('active', b.dataset.view === name || (['lesson','focus'].includes(name) && b.dataset.view === 'path') || (name === 'workplace-context' && b.dataset.view === 'situation')));
       crumb.textContent = name === 'lesson' ? window.MachiavelliLearning?.breadcrumb() || labels.lesson : labels[name] || labels.home;
       window.MachiavelliLearning?.onViewChange(name);
+      if (name === 'journal') window.MachiavelliAuth?.refreshJournal();
       if (name === 'situation') chatBody.scrollTop = chatBody.scrollHeight;
       window.scrollTo({top:0,behavior:'smooth'});
     }
