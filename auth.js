@@ -3,17 +3,20 @@
   gate.id = 'beta-auth-gate';
   gate.innerHTML = '<div class="beta-auth-card"><div class="beta-mark">M</div><p class="beta-kicker">MACHIAVELLI PRIVATE BETA</p><h1 id="beta-title">Your private coaching space</h1><p id="beta-copy">Sign in or create an account to continue. Journal widgets are saved to your account.</p><form id="beta-form"><label>Email<input id="beta-email" type="email" autocomplete="email" required></label><label>Password<input id="beta-password" type="password" autocomplete="current-password" minlength="8" required></label><button class="button" id="beta-submit" type="submit">Sign in</button></form><button class="text-btn" id="beta-toggle" type="button">New here? Create an account</button><p id="beta-status" role="status" aria-live="polite"></p></div>';
   const style = document.createElement('style');
-  style.textContent = '#beta-auth-gate{position:fixed;inset:0;z-index:1000;background:rgba(245,247,246,.98);display:grid;place-items:center;padding:20px}#beta-auth-gate[hidden]{display:none}.beta-auth-card{width:min(100%,440px);background:#fff;border:1px solid #e3eae7;border-radius:22px;padding:32px;box-shadow:0 18px 48px rgba(26,49,41,.12)}.beta-mark{width:42px;height:42px;border-radius:13px;background:#176b56;color:#d9f37a;display:grid;place-items:center;font-weight:800}.beta-kicker{margin-top:20px!important;color:#176b56;font-size:11px;font-weight:800;letter-spacing:1px}.beta-auth-card h1{font-size:30px;margin:7px 0}.beta-auth-card #beta-copy{color:#6a7a75;margin-bottom:22px}.beta-auth-card label{display:block;font-size:12px;font-weight:700;margin:12px 0}.beta-auth-card input{display:block;width:100%;margin-top:6px;padding:11px;border:1px solid #dce5e0;border-radius:10px}.beta-auth-card #beta-submit{width:100%;margin-top:8px}.beta-auth-card #beta-status{min-height:20px;margin-top:14px;color:#9d5148;font-size:13px}@media(max-width:600px){.beta-auth-card{padding:24px}}';
+  style.textContent = '#beta-auth-gate{position:fixed;inset:0;z-index:1000;background:rgba(245,247,246,.98);display:grid;align-items:safe center;justify-items:center;overflow-y:auto;padding:20px}#beta-auth-gate[hidden]{display:none}.beta-auth-card{width:min(100%,440px);background:#fff;border:1px solid #e3eae7;border-radius:22px;padding:32px;box-shadow:0 18px 48px rgba(26,49,41,.12)}.beta-mark{width:42px;height:42px;border-radius:13px;background:#176b56;color:#d9f37a;display:grid;place-items:center;font-weight:800}.beta-kicker{margin-top:20px!important;color:#176b56;font-size:11px;font-weight:800;letter-spacing:1px}.beta-auth-card h1{font-size:30px;margin:7px 0}.beta-auth-card #beta-copy{color:#6a7a75;margin-bottom:22px}.beta-auth-card label{display:block;font-size:12px;font-weight:700;margin:12px 0}.beta-auth-card input{display:block;width:100%;margin-top:6px;padding:11px;border:1px solid #dce5e0;border-radius:10px}.beta-auth-card #beta-submit{width:100%;margin-top:8px}.beta-auth-card #beta-status{min-height:20px;margin-top:14px;color:#9d5148;font-size:13px}@media(max-width:600px){.beta-auth-card{padding:24px}}';
   document.head.append(style);
   document.body.append(gate);
   const $ = (s) => document.querySelector(s);
   const form = $('#beta-form'), status = $('#beta-status'), submit = $('#beta-submit'), toggle = $('#beta-toggle');
-  let client, user, signUpMode = false;
+  let client, user, signUpMode = false, generation = 0, journalRevision = 0;
+  const pendingWidgets = new Set(), widgetIds = new Map();
   const setStatus = (message, error = false) => { status.textContent = message; status.style.color = error ? '#9d5148' : '#176b56'; };
   const workspace = $('.app'), chatDrawer = $('#velli-drawer');
-  workspace.inert = true;
-  const showGate = (message = '') => { workspace.inert = true; chatDrawer.inert = true; gate.hidden = false; setStatus(message); };
-  const hideGate = () => { workspace.inert = false; chatDrawer.inert = false; gate.hidden = true; };
+  const protectedContent = [workspace || $('#evaluation-workspace'), chatDrawer].filter(Boolean);
+  const setInert = value => protectedContent.forEach(element => { element.inert = value; });
+  setInert(true);
+  const showGate = (message = '') => { setInert(true); gate.hidden = false; setStatus(message); };
+  const hideGate = () => { setInert(false); gate.hidden = true; };
   window.MachiavelliAuth = Object.freeze({
     async getSession() {
       if (!client) return null;
@@ -35,13 +38,23 @@
       }, { onConflict: 'user_id' });
       if (error) throw new Error('Could not save your workplace context. Please try again.');
     },
-    requireSignIn: () => showGate('Please sign in to chat with Velli.')
+    requireSignIn: () => showGate(workspace ? 'Please sign in to chat with Velli.' : 'Please sign in to run the retrieval checks.')
   });
   function showSetup() { $('#beta-title').textContent = 'Beta setup is not finished'; $('#beta-copy').textContent = 'Add your Supabase project URL and anon key in supabase/config.js, then run supabase/schema.sql in the Supabase SQL Editor.'; form.hidden = true; toggle.hidden = true; showGate(''); }
   function setUser(userData) {
     const previousId = user?.id || null;
     user = userData || null;
-    if (previousId !== (user?.id || null)) window.dispatchEvent(new CustomEvent('machiavelli:auth', { detail: { userId: user?.id || null } }));
+    if (previousId !== (user?.id || null)) {
+      generation++; journalRevision++;
+      pendingWidgets.clear(); widgetIds.clear();
+      if ($('#journal-widgets')) $('#journal-widgets').replaceChildren();
+      for (const id of ['widget-title', 'widget-body']) if ($(`#${id}`)) $(`#${id}`).value = '';
+      for (const id of ['create-widget', 'export-reflection', 'export-apply']) if ($(`#${id}`)) $(`#${id}`).disabled = false;
+      if ($('#widget-kind')) $('#widget-kind').value = 'Note';
+      $('#beta-password').value = '';
+      window.dispatchEvent(new CustomEvent('machiavelli:auth', { detail: { userId: user?.id || null } }));
+    }
+    if (!workspace) { if (user) hideGate(); else showGate(); return; }
     const email = user?.email || '';
     const initials = email ? email.slice(0, 2).toUpperCase() : 'CW';
     $('.user strong').textContent = email || 'Your workspace';
@@ -60,7 +73,7 @@
     hideGate();
     loadWidgets();
   }
-  $('#beta-signout').addEventListener('click', async () => {
+  $('#beta-signout')?.addEventListener('click', async () => {
     const button = $('#beta-signout');
     button.disabled = true;
     $('#account-status').textContent = '';
@@ -76,9 +89,18 @@
   function addText(parent, tag, text, className) { const el = document.createElement(tag); el.textContent = text || ''; if (className) el.className = className; parent.append(el); return el; }
   async function loadWidgets() {
     const list = $('#journal-widgets'); if (!list || !client || !user) return;
-    const { data, error } = await client.from('journal_widgets').select('id,type,title,content,created_at').order('created_at', {ascending:false});
+    const owner = user.id, accountGeneration = generation, readRevision = ++journalRevision;
+    let data, error;
+    try {
+      ({ data, error } = await client.from('journal_widgets').select('id,type,title,content,created_at').eq('user_id', owner).order('created_at', {ascending:false}));
+    } catch { error = true; }
+    if (accountGeneration !== generation || readRevision !== journalRevision) return;
+    if (error) {
+      if (!list.children.length) addText(list, 'div', 'Could not load your journal. Please try again.', 'empty-journal');
+      else toast('Could not refresh your Journal.');
+      return;
+    }
     list.replaceChildren();
-    if (error) { addText(list, 'div', 'Could not load your journal. Check that the Supabase schema has been installed.', 'empty-journal'); return; }
     if (!data || !data.length) { addText(list, 'div', 'Your private scratchpad is empty. Export a Reflection or Apply widget, or create a note above.', 'empty-journal'); return; }
     data.forEach(widget => {
       const card = document.createElement('article'); card.className = 'journal-widget';
@@ -86,45 +108,81 @@
       addText(head, 'span', widget.type, 'widget-type ' + String(widget.type || 'Note').toLowerCase());
       const time = addText(head, 'time', new Date(widget.created_at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})); time.dateTime = widget.created_at;
       const remove = addText(head, 'button', 'Remove', 'widget-remove'); remove.type = 'button'; remove.setAttribute('aria-label', 'Remove ' + (widget.title || 'widget'));
-      remove.addEventListener('click', async () => { const {error} = await client.from('journal_widgets').delete().eq('id',widget.id).eq('user_id',user.id); if (error) toast('Could not remove this widget.'); else { toast('Widget removed from your Journal.'); loadWidgets(); } });
+      remove.addEventListener('click', async () => {
+        if (generation !== accountGeneration || remove.disabled) return;
+        remove.disabled = true;
+        try {
+          const {error} = await client.from('journal_widgets').delete().eq('id',widget.id).eq('user_id',owner);
+          if (accountGeneration !== generation) return;
+          if (error) throw error;
+          await loadWidgets();
+          if (accountGeneration === generation) toast('Widget removed from your Journal.');
+        } catch { if (accountGeneration === generation) toast('Could not remove this widget.'); }
+        finally { if (accountGeneration === generation) remove.disabled = false; }
+      });
       card.append(head); addText(card, 'h3', widget.title || 'Untitled widget'); addText(card, 'div', widget.content, 'widget-content'); list.append(card);
     });
   }
-  async function saveWidget(type, title, fields) {
+  async function saveWidget(type, title, fields, owner, accountGeneration) {
     const content = fields.filter(([,value]) => String(value || '').trim()).map(([label,value]) => label + '\n' + String(value).trim()).join('\n\n');
-    if (!content) { toast('Add a note before saving this widget.'); return; }
-    const {error} = await client.from('journal_widgets').insert({user_id:user.id,type,title,content});
-    if (error) { toast('Could not save this widget. Please try again.'); return; }
-    await loadWidgets(); toast(type + ' widget added to your Journal.');
+    if (!content) { toast('Add a note before saving this widget.'); return false; }
+    const fingerprint = JSON.stringify([type, title, content]);
+    if (!widgetIds.has(fingerprint)) widgetIds.set(fingerprint, crypto.randomUUID());
+    const id = widgetIds.get(fingerprint);
+    try {
+      const {error} = await client.from('journal_widgets').upsert({id,user_id:owner,type,title,content}, {onConflict:'id', ignoreDuplicates:true});
+      if (accountGeneration !== generation) return false;
+      if (error) throw error;
+      widgetIds.delete(fingerprint);
+      await loadWidgets();
+      if (accountGeneration !== generation) return false;
+      toast(type + ' widget added to your Journal.');
+      return true;
+    } catch {
+      if (accountGeneration === generation) toast('Could not save this widget. Please try again.');
+      return false;
+    }
   }
   document.addEventListener('click', async (event) => {
     const button = event.target.closest('#create-widget,#export-reflection,#export-apply');
     if (!button) return;
     event.preventDefault(); event.stopImmediatePropagation();
     if (!user) { showGate(); return; }
-    if (button.id === 'create-widget') {
-      const title = $('#widget-title').value.trim(), body = $('#widget-body').value.trim();
-      if (!title || !body) { toast('Add a title and note to create a widget.'); return; }
-      await saveWidget($('#widget-kind').value,title,[['Note',body]]);
-      $('#widget-title').value=''; $('#widget-body').value='';
-    } else if (button.id === 'export-reflection') {
-      const situation=$('#reflect-situation').value, reaction=$('#reflect-reaction').value, review=$('#reflect-review').value;
-      if (!situation.trim() || !reaction.trim()) { toast('Add the situation and how you responded before exporting.'); return; }
-      await saveWidget('Reflect',window.MachiavelliLearning.widgetTitle('Reflect'),[['Recent situation',situation],['How I responded',reaction],['What I noticed / would try differently',review]]);
-    } else {
-      await saveWidget('Apply',window.MachiavelliLearning.widgetTitle('Apply'),[['Action this week',$('#action').value],['When',$('#when').value],['What I want to learn',$('#success').value]]);
+    if (pendingWidgets.has(button.id)) return;
+    const owner = user.id, accountGeneration = generation;
+    pendingWidgets.add(button.id); button.disabled = true;
+    try {
+      if (button.id === 'create-widget') {
+        const rawTitle = $('#widget-title').value, rawBody = $('#widget-body').value, kind = $('#widget-kind').value;
+        if (!rawTitle.trim() || !rawBody.trim()) { toast('Add a title and note to create a widget.'); return; }
+        const saved = await saveWidget(kind,rawTitle.trim(),[['Note',rawBody]],owner,accountGeneration);
+        if (saved && accountGeneration === generation && $('#widget-title').value === rawTitle && $('#widget-body').value === rawBody && $('#widget-kind').value === kind) {
+          $('#widget-title').value=''; $('#widget-body').value='';
+        }
+      } else if (button.id === 'export-reflection') {
+        const situation=$('#reflect-situation').value, reaction=$('#reflect-reaction').value, review=$('#reflect-review').value;
+        if (!situation.trim() || !reaction.trim()) { toast('Add the situation and how you responded before exporting.'); return; }
+        await saveWidget('Reflect',window.MachiavelliLearning.widgetTitle('Reflect'),[['Recent situation',situation],['How I responded',reaction],['What I noticed / would try differently',review]],owner,accountGeneration);
+      } else {
+        await saveWidget('Apply',window.MachiavelliLearning.widgetTitle('Apply'),[['Action this week',$('#action').value],['When',$('#when').value],['What I want to learn',$('#success').value]],owner,accountGeneration);
+      }
+    } finally {
+      if (accountGeneration === generation) { pendingWidgets.delete(button.id); button.disabled = false; }
     }
   }, true);
   toggle.addEventListener('click', () => { signUpMode=!signUpMode; $('#beta-title').textContent=signUpMode?'Create your beta account':'Your private coaching space'; $('#beta-copy').textContent=signUpMode?'Use your email to create a private account. You may need to confirm it from your inbox.':'Sign in or create an account to continue. Journal widgets are saved to your account.'; submit.textContent=signUpMode?'Create account':'Sign in'; toggle.textContent=signUpMode?'Already have an account? Sign in':'New here? Create an account'; $('#beta-password').autocomplete=signUpMode?'new-password':'current-password'; setStatus(''); });
   form.addEventListener('submit', async (event) => {
-    event.preventDefault(); if (!client) return;
-    submit.disabled=true; setStatus(signUpMode?'Creating account…':'Signing in…');
+    event.preventDefault(); if (!client || submit.disabled) return;
+    const creating = signUpMode;
+    submit.disabled = toggle.disabled = true; setStatus(creating?'Creating account…':'Signing in…');
     const email=$('#beta-email').value.trim(), password=$('#beta-password').value;
-    const result = signUpMode ? await client.auth.signUp({email,password,options:{emailRedirectTo:location.origin}}) : await client.auth.signInWithPassword({email,password});
-    submit.disabled=false;
-    if (result.error) { setStatus(result.error.message,true); return; }
-    if (signUpMode && !result.data.session) { setStatus('Account created. Check your email to confirm, then come back to sign in.'); return; }
-    setStatus('');
+    try {
+      const result = creating ? await client.auth.signUp({email,password,options:{emailRedirectTo:location.origin}}) : await client.auth.signInWithPassword({email,password});
+      if (result.error) { setStatus(result.error.message,true); return; }
+      if (creating && !result.data.session) { setStatus('Account created. Check your email to confirm, then come back to sign in.'); return; }
+      setStatus('');
+    } catch { setStatus('Could not connect. Check your internet connection and try again.', true); }
+    finally { submit.disabled = toggle.disabled = false; }
   });
   async function init() {
     const url=window.MACHIAVELLI_SUPABASE_URL, key=window.MACHIAVELLI_SUPABASE_ANON_KEY;

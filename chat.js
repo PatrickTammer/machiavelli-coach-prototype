@@ -1,4 +1,6 @@
 import { readChatReply } from './chat-stream.js';
+import { createVoiceInput } from './voice-input.js';
+import { chatContext, MAX_USER_MESSAGE_CHARS } from './lib/chat-context.js';
 
 const body = document.getElementById('chat-body');
 const input = document.getElementById('chat-message');
@@ -7,6 +9,17 @@ const prompts = document.getElementById('quick-prompts');
 const status = document.getElementById('chat-status');
 const initialMessages = body.cloneNode(true);
 let history = [], userId = null, pending = null, revision = 0;
+const voice = createVoiceInput({
+  button: document.getElementById('voice-message'), input, status,
+  getSession: () => window.MachiavelliAuth?.getSession(), getUserId: () => userId,
+  requireSignIn: () => window.MachiavelliAuth?.requireSignIn(), onBusyChange: syncControls
+});
+
+function syncControls() {
+  send.disabled = Boolean(pending) || voice.active;
+  prompts.querySelectorAll('button').forEach(button => { button.disabled = voice.active; });
+  voice.setChatBusy(Boolean(pending));
+}
 
 function message(text, who = 'coach') {
   const row = document.createElement('div');
@@ -24,9 +37,10 @@ function message(text, who = 'coach') {
 function resetChat(nextUserId = userId) {
   revision++;
   pending?.abort(); pending = null;
+  voice.cancel();
   userId = nextUserId; history = [];
   body.replaceChildren(...[...initialMessages.childNodes].map(node => node.cloneNode(true)));
-  prompts.hidden = false; input.value = ''; send.disabled = false;
+  prompts.hidden = false; input.value = ''; syncControls();
   status.textContent = 'New chat. Previous messages have been cleared from this page.';
 }
 
@@ -51,10 +65,11 @@ function showSources(bubble, sources, citations) {
 
 async function sendMessage(value) {
   const text = value.trim();
-  if (!text || pending) return;
-  if (text.length > 2000) { status.textContent = 'Please keep your message under 2,000 characters.'; return; }
+  const submittedDraft = input.value;
+  if (!text || pending || voice.active) return;
+  if (text.length > MAX_USER_MESSAGE_CHARS) { status.textContent = 'Please keep your message under 2,000 characters.'; return; }
   // Reserve the UI immediately, including while refreshing an expired login token.
-  let controller = new AbortController(); pending = controller; send.disabled = true;
+  let controller = new AbortController(); pending = controller; syncControls();
   let requestRevision = revision;
   try {
     const session = await window.MachiavelliAuth?.getSession();
@@ -68,14 +83,15 @@ async function sendMessage(value) {
       resetChat(session.userId);
       controller = new AbortController();
       pending = controller;
-      send.disabled = true;
+      syncControls();
       requestRevision = revision;
     }
     const own = message(text, 'user');
     const answer = message('Velli is thinking...');
-    prompts.hidden = true; input.value = ''; status.textContent = 'Velli is thinking...';
-    const context = history.slice(-10);
-    while (context.length && context.reduce((total, item) => total + item.content.length, text.length) > 8000) context.splice(0, 2);
+    prompts.hidden = true;
+    if (submittedDraft.trim() === text && input.value === submittedDraft) input.value = '';
+    status.textContent = 'Velli is thinking...';
+    const context = chatContext(history, text);
     try {
       const response = await fetch('/api/chat', {
         method: 'POST', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(50000)]),
@@ -97,16 +113,16 @@ async function sendMessage(value) {
         : error instanceof TypeError ? 'Could not connect to Velli. Check your connection and try again.' : error.message;
       answer.bubble.classList.add('chat-error');
       const retry = document.createElement('button'); retry.type = 'button'; retry.className = 'prompt-chip chat-retry'; retry.textContent = 'Retry message';
-      retry.addEventListener('click', () => { if (pending) return; own.row.remove(); answer.row.remove(); sendMessage(text); });
+      retry.addEventListener('click', () => { if (pending || voice.active) return; own.row.remove(); answer.row.remove(); sendMessage(text); });
       answer.bubble.append(document.createElement('br'), retry);
       status.textContent = 'Message was not completed. You can retry or edit it.';
-      input.value = text;
+      if (!input.value) input.value = text;
       if (error.status === 401) window.MachiavelliAuth?.requireSignIn();
     }
   } catch {
     if (revision === requestRevision) status.textContent = 'Could not check your sign-in. Please try again.';
   } finally {
-    if (pending === controller) { pending = null; send.disabled = false; }
+    if (pending === controller) { pending = null; syncControls(); }
   }
 }
 
@@ -119,6 +135,13 @@ document.getElementById('new-chat').addEventListener('click', () => { resetChat(
 window.addEventListener('machiavelli:auth', event => {
   if (event.detail.userId !== userId) resetChat(event.detail.userId);
 });
+window.addEventListener('machiavelli:chatvisibility', event => {
+  if (!event.detail.visible) voice.cancel('Voice input canceled.');
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) voice.cancel('Voice input canceled.');
+});
+window.addEventListener('pagehide', () => voice.cancel());
 // Auth may have initialized before this module finished loading.
 window.MachiavelliAuth?.getSession().then(session => {
   if (!pending && session?.userId !== userId) resetChat(session?.userId || null);

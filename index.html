@@ -175,7 +175,14 @@
     .prompt-chip { border: 1px solid #d8e4de; border-radius: 20px; padding: 7px 10px; background: white; color: #4b665a; font-size: 11px; }
     .prompt-chip:hover { border-color: #90bca7; background: #f3f8f5; }
     .chat-input { display: flex; gap: 8px; padding: 14px; border-top: 1px solid var(--line); align-items: end; }
-    .chat-input textarea { min-height: 44px; max-height: 100px; resize: none; }
+    .chat-input textarea { min-width: 0; flex: 1; min-height: 44px; max-height: 100px; resize: none; }
+    .chat-input > button { min-height: 44px; flex-shrink: 0; }
+    .chat-voice { width: 44px; padding: 0; display: grid; place-items: center; }
+    .chat-voice svg { width: 20px; height: 20px; }
+    .chat-voice .voice-stop-icon { display: none; }
+    .chat-voice[data-state="recording"], .chat-voice[data-state="recording"]:hover { background: #9e343b; color: white; border-color: #9e343b; }
+    .chat-voice:not([data-state="idle"]) .voice-mic-icon { display: none; }
+    .chat-voice:not([data-state="idle"]) .voice-stop-icon { display: block; }
     .chat-side { display: grid; gap: 12px; }
     .side-note { background: white; border: 1px solid var(--line); border-radius: 17px; padding: 17px; }
     .side-note h3 { font-size: 14px; margin-bottom: 9px; }
@@ -384,7 +391,7 @@
     .chat-drawer .chat-header { padding: 13px; gap: 8px; flex-shrink: 0; }
     .chat-drawer .chat-header strong { font-size: 12px; }
     .chat-drawer .chat-header small { font-size: 10px; }
-    .chat-drawer .chat-body { flex: 1; min-height: 72px; max-height: none; padding: 15px; }
+    .chat-drawer .chat-body { flex: 1; min-height: 0; max-height: none; padding: 15px; }
     .chat-drawer .quick-prompts { padding: 0 13px 10px; flex-shrink: 0; }
     .chat-drawer .chat-privacy { padding: 8px 13px 0; font-size: 11px; }
     .chat-drawer .chat-status { min-height: 18px; padding: 0 13px; margin-top: 4px; font-size: 11px; }
@@ -410,6 +417,10 @@
       .app.chat-open .below-grid { grid-template-columns: minmax(0,1fr); }
     }
     @media (max-width: 900px) { .account-arrow { display: none; } }
+    @media (max-height: 700px) {
+      .chat-drawer .chat-card { height: auto; min-height: 100%; overflow: visible; }
+      .chat-drawer .chat-body { min-height: 72px; max-height: 240px; }
+    }
     @media (max-width: 680px) {
       .intro-grid { grid-template-columns: minmax(0,1fr); gap: 12px; }
       .intro-panel { padding: 17px; }
@@ -534,7 +545,7 @@
             <section id="panel-reflect" class="lesson-step-panel" role="tabpanel" aria-labelledby="step-reflect" hidden>
               <div class="lesson-card"><p class="eyebrow">Reflect on a recent moment</p><h2>Where did this learning show up?</h2><div class="principle"><span class="quote-mark">“</span><p id="reflect-prompt"></p></div>
                 <div class="commit-box">
-                  <label for="reflect-situation">What happened?</label><textarea id="reflect-situation" placeholder="Describe the situation in your own words."></textarea>
+                  <p class="hint">Drafts stay in this tab until you sign out or close it. Export them to your Journal to keep them in your account.</p><label for="reflect-situation">What happened?</label><textarea id="reflect-situation" placeholder="Describe the situation in your own words."></textarea>
                   <label for="reflect-reaction">How did you react or manage it?</label><textarea id="reflect-reaction" placeholder="What did you say or do? What did you avoid doing?"></textarea>
                   <label for="reflect-review">What worked, what felt difficult, and what would you try differently?</label><textarea id="reflect-review" placeholder="Capture what you noticed about your response."></textarea>
                 </div>
@@ -544,7 +555,7 @@
             <section id="panel-apply" class="lesson-step-panel" role="tabpanel" aria-labelledby="step-apply" hidden>
               <div class="lesson-card"><p class="eyebrow">Your practical experiment</p><h2>Apply learning this week.</h2><p class="apply-intro">Choose one manageable action informed by what you noticed. Adapt the suggested experiment to your situation.</p><div class="principle"><span class="quote-mark">“</span><p id="apply-principle"></p></div>
                 <div class="commit-box"><label for="action">What will you try?</label><textarea id="action"></textarea><label for="when">When will you do it?</label><input id="when" placeholder="Before my next relevant conversation or meeting" /><label for="success">What would you like to learn from it?</label><textarea id="success"></textarea></div>
-                <div class="flow-actions lesson-actions"><button class="button secondary" data-step="reflect">← Back to Reflect</button><button class="button light" id="export-apply">Add Apply widget to Journal</button><button class="button" id="finish-lesson">Finish lesson</button></div>
+                <p class="hint">Lesson drafts are kept in this tab until you sign out or close it.</p><div class="flow-actions lesson-actions"><button class="button secondary" data-step="reflect">← Back to Reflect</button><button class="button light" id="export-apply">Add Apply widget to Journal</button><button class="button" id="finish-lesson">Finish lesson</button></div>
               </div>
             </section>
           </div>
@@ -572,8 +583,15 @@
               <div class="chat-header"><div class="coach-avatar"><img src="./assets/machiavelli-prince.png" alt="Velli, the coach" /></div><div><strong>Velli · Your AI career coach</strong><small>AI coaching · Searchable reference library</small></div><button class="button light small chat-new" id="new-chat" type="button">New chat</button><button class="drawer-close" id="velli-close" type="button" aria-label="Close Velli chat" hidden>×</button></div>
               <div class="chat-body" id="chat-body"><div class="msg"><div class="coach-avatar" style="width:27px;height:27px;border-radius:9px"><img src="./assets/machiavelli-prince.png" alt="" /></div><div class="bubble">Hi, I’m Velli. What’s the work situation on your mind? Share as much or as little context as you’d like. We can start with the outcome you’re hoping for.</div></div></div>
               <div class="quick-prompts" id="quick-prompts"><button class="prompt-chip" data-prompt="I want to get my work recognized.">Getting my work recognized</button><button class="prompt-chip" data-prompt="I need to prepare for a difficult conversation with my manager.">A difficult conversation</button><button class="prompt-chip" data-prompt="I am trying to understand who decides on this project.">A decision feels unclear</button></div>
-              <p class="chat-privacy" id="chat-privacy">Your messages, recent chat context, optional saved workplace profile and selected reference passages are sent to Groq for AI replies. Supabase searches the reference library. This chat clears when you sign out or reload.</p><p class="chat-status" id="chat-status" role="status" aria-live="polite"></p>
-              <div class="chat-input"><textarea id="chat-message" rows="1" maxlength="2000" aria-label="Message Velli" aria-describedby="chat-privacy chat-status" placeholder="Describe what’s happening…"></textarea><button class="button small" id="send-message" aria-label="Send message">Send</button></div>
+              <p class="chat-privacy" id="chat-privacy">Your messages, recent chat context, optional saved workplace profile and selected reference passages are sent to Groq for AI replies. Voice recordings are sent to Groq for transcription. Supabase searches the reference library. This chat clears when you sign out or reload.</p><p class="chat-status" id="chat-status" role="status" aria-live="polite"></p>
+              <div class="chat-input">
+                <textarea id="chat-message" rows="1" maxlength="2000" aria-label="Message Velli" aria-describedby="chat-privacy chat-status" placeholder="Describe what’s happening…"></textarea>
+                <button class="button secondary chat-voice" id="voice-message" data-state="idle" type="button" aria-label="Dictate message" aria-describedby="chat-privacy chat-status" title="Dictate message" hidden>
+                  <svg class="voice-mic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3m-4 0h8"/></svg>
+                  <svg class="voice-stop-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>
+                </button>
+                <button class="button small" id="send-message" type="button" aria-label="Send message">Send</button>
+              </div>
             </div></div>
             <aside class="chat-side"><div class="side-note"><p class="eyebrow">How we’ll work</p><h3>Understand first. Act second.</h3><ul><li>Clarify what outcome matters to you</li><li>Map people, incentives, and constraints</li><li>Explore a few constructive options</li><li>Leave with one next step</li></ul></div><div class="side-note"><h3>Your space stays yours</h3><p>Chat history stays in this page until you sign out, reload, or start a new chat. Use general descriptions instead of confidential company information or colleagues’ identifying details.</p></div></aside>
           </div>
@@ -633,6 +651,12 @@
     const closeChat = document.getElementById('velli-close');
     const chatBody = document.getElementById('chat-body');
 
+    function notifyChatVisibility() {
+      window.dispatchEvent(new CustomEvent('machiavelli:chatvisibility', {
+        detail: { visible: !drawer.hidden || document.getElementById('view-situation').classList.contains('active') }
+      }));
+    }
+
     function setChatDrawer(open, restoreFocus = false) {
       if (open === !drawer.hidden) return;
       drawer.hidden = !open;
@@ -641,6 +665,7 @@
       chatToggle.setAttribute('aria-expanded', String(open));
       closeChat.hidden = !open;
       (open ? drawer : chatHome).append(chatCard);
+      notifyChatVisibility();
       chatBody.scrollTop = chatBody.scrollHeight;
       if (open) document.getElementById('chat-message').focus({preventScroll: true});
       else if (restoreFocus) chatToggle.focus();
@@ -661,9 +686,12 @@
       }
     });
 
+    let navigationRevision = 0;
     function showView(name) {
+      navigationRevision++;
       if (name === 'situation' || window.matchMedia('(max-width: 1099px)').matches) setChatDrawer(false);
       views.forEach(v => v.classList.toggle('active', v.id === `view-${name}`));
+      notifyChatVisibility();
       navButtons.forEach(b => b.dataset.view === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
       navButtons.forEach(b => b.classList.toggle('active', b.dataset.view === name || (['lesson','focus'].includes(name) && b.dataset.view === 'path') || (name === 'workplace-context' && b.dataset.view === 'situation')));
       crumb.textContent = name === 'lesson' ? window.MachiavelliLearning?.breadcrumb() || labels.lesson : labels[name] || labels.home;
@@ -671,6 +699,7 @@
       if (name === 'situation') chatBody.scrollTop = chatBody.scrollHeight;
       window.scrollTo({top:0,behavior:'smooth'});
     }
+    window.MachiavelliNavigation = Object.freeze({ revision: () => navigationRevision });
     document.addEventListener('click', e => {
       const goto = e.target.closest('[data-go]');
       if (goto) {
@@ -683,66 +712,6 @@
       else if (nav) showView(nav.dataset.view);
     });
 
-    const JOURNAL_KEY = 'machiaJournalWidgets';
-    function getWidgets() {
-      try {
-        const parsed = JSON.parse(localStorage.getItem(JOURNAL_KEY) || '[]');
-        return Array.isArray(parsed) ? parsed : [];
-      } catch { return []; }
-    }
-    function saveWidgets(widgets) {
-      try { localStorage.setItem(JOURNAL_KEY, JSON.stringify(widgets)); return true; }
-      catch { toast('This browser could not save the widget.'); return false; }
-    }
-    function renderWidgets() {
-      const list = document.getElementById('journal-widgets');
-      if (!list) return;
-      const widgets = getWidgets().sort((a,b) => new Date(b.createdAt) - new Date(a.createdAt));
-      list.replaceChildren();
-      if (!widgets.length) {
-        const empty = document.createElement('div'); empty.className = 'empty-journal';
-        empty.textContent = 'Your scratchpad is empty. Export a Reflection or Apply widget, or create your own note above.';
-        list.appendChild(empty); return;
-      }
-      widgets.forEach(widget => {
-        const card = document.createElement('article'); card.className = 'journal-widget';
-        const head = document.createElement('div'); head.className = 'widget-head';
-        const badge = document.createElement('span'); badge.className = `widget-type ${(widget.type || 'Note').toLowerCase()}`; badge.textContent = widget.type || 'Note';
-        const created = document.createElement('time'); created.dateTime = widget.createdAt; created.textContent = new Date(widget.createdAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'});
-        const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'widget-remove'; remove.textContent = 'Remove'; remove.setAttribute('aria-label', `Remove ${widget.title || 'widget'}`);
-        remove.addEventListener('click', () => { saveWidgets(getWidgets().filter(item => item.id !== widget.id)); renderWidgets(); toast('Widget removed from your Journal.'); });
-        head.append(badge, created, remove);
-        const title = document.createElement('h3'); title.textContent = widget.title || 'Untitled widget';
-        const body = document.createElement('div'); body.className = 'widget-content'; body.textContent = widget.content || '';
-        card.append(head, title, body); list.appendChild(card);
-      });
-    }
-    function addWidget(type,title,fields) {
-      const content = fields.filter(([,value]) => value.trim()).map(([label,value]) => `${label}\n${value.trim()}`).join('\n\n');
-      if (!content) { toast('Add a note before exporting this widget.'); return false; }
-      const widget = {id:`${Date.now()}-${Math.random().toString(36).slice(2,8)}`,type,title,content,createdAt:new Date().toISOString()};
-      const widgets = getWidgets(); widgets.push(widget);
-      if (!saveWidgets(widgets)) return false;
-      renderWidgets(); toast(`${type} widget added to your Journal.`); return true;
-    }
-    document.getElementById('export-reflection').addEventListener('click', () => {
-      const fields = [['Recent situation',document.getElementById('reflect-situation').value],['How I responded',document.getElementById('reflect-reaction').value],['What I noticed / would try differently',document.getElementById('reflect-review').value]];
-      if (!fields[0][1].trim() || !fields[1][1].trim()) { toast('Add the situation and how you responded before exporting.'); return; }
-      addWidget('Reflect',window.MachiavelliLearning.widgetTitle('Reflect'),fields);
-    });
-    document.getElementById('export-apply').addEventListener('click', () => {
-      const fields = [['Action this week',document.getElementById('action').value],['When',document.getElementById('when').value],['What I want to learn',document.getElementById('success').value]];
-      addWidget('Apply',window.MachiavelliLearning.widgetTitle('Apply'),fields);
-    });
-    document.getElementById('create-widget').addEventListener('click', () => {
-      const title = document.getElementById('widget-title').value.trim();
-      const body = document.getElementById('widget-body').value.trim();
-      if (!title || !body) { toast('Add a title and note to create a widget.'); return; }
-      if (addWidget(document.getElementById('widget-kind').value,title,[['Note',body]])) {
-        document.getElementById('widget-title').value=''; document.getElementById('widget-body').value='';
-      }
-    });
-    renderWidgets();
     let toastTimer;
     function toast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600);}
   </script>

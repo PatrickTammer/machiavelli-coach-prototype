@@ -1515,7 +1515,14 @@ globalThis.MACHIAVELLI_CURRICULUM = {
       "reflect": "Recall a negotiation in which one concession led to repeated requests.",
       "action": "Plan a reciprocal exchange for any concession you might offer and decide where your concessions stop.",
       "outcome": "Does pairing concessions prevent one-sided erosion?",
-      "videos": []
+      "videos": [
+        {
+          "id": "1zPazESLsUrWrYGcoB_MO0T1qPMqFaENN",
+          "title": "F6b.6 - Concessions are currency: never give unreciprocated, and make them shrink",
+          "duration": "5:04",
+          "role": "explainer"
+        }
+      ]
     },
     {
       "code": "F6b.7",
@@ -1758,7 +1765,14 @@ globalThis.MACHIAVELLI_CURRICULUM = {
       "reflect": "Recall a provocation that drew you into a reaction you regretted.",
       "action": "Practise pausing, stating the observable facts and returning to the decision or boundary at the next provocation.",
       "outcome": "Does non-reaction remove the payoff from the provocation?",
-      "videos": []
+      "videos": [
+        {
+          "id": "1k8UPhlMlPHNTHUtwsGyjnj0lIKrBDecE",
+          "title": "F7b.2- Refuse the bait: non-reaction is the counterattack",
+          "duration": "5:56",
+          "role": "explainer"
+        }
+      ]
     },
     {
       "code": "F7b.3",
@@ -2351,7 +2365,14 @@ globalThis.MACHIAVELLI_CURRICULUM = {
       "reflect": "Recall a decision that would have improved if someone had challenged it earlier.",
       "action": "Ask a competent, independent person to be a standing dissenting witness and respond to their first objection with curiosity.",
       "outcome": "Does their objection actually change a decision or assumption?",
-      "videos": []
+      "videos": [
+        {
+          "id": "1m-Z9cAIEF5xFaMC3TWBCKF6BCdXRqaeS",
+          "title": "F10.3 - Cultivate the dissenting witness; institutionalise \"no\" before you need it",
+          "duration": "6:22",
+          "role": "explainer"
+        }
+      ]
     },
     {
       "code": "F10.4",
@@ -2394,7 +2415,14 @@ globalThis.MACHIAVELLI_CURRICULUM = {
       "reflect": "Recall a selection decision where personal loyalty competed with capability.",
       "action": "Clarify the role's capability threshold and review candidates against observable evidence, using trust as a tiebreaker.",
       "outcome": "Would the selection still make sense without personal affiliation?",
-      "videos": []
+      "videos": [
+        {
+          "id": "1-CTzQv9fQ_okh1nlViCPcq2-UE1tmXfM",
+          "title": "F10.5 - When loyalty replaces competence, you've already begun dissolving the institution",
+          "duration": "6:25",
+          "role": "explainer"
+        }
+      ]
     },
     {
       "code": "F10.6",
@@ -2437,7 +2465,14 @@ globalThis.MACHIAVELLI_CURRICULUM = {
       "reflect": "Recall a bottleneck created by someone holding too many decisions.",
       "action": "Move one decision right into a clear system or capable colleague's remit, with explicit limits and accountability.",
       "outcome": "Does capability remain reliable as dependence on you falls?",
-      "videos": []
+      "videos": [
+        {
+          "id": "1fHnZ_YA-dBusvtiMTR3HHG3Izvazw1tz",
+          "title": "F10.7 - The retention paradox: power you hoard becomes fragile; power you embed becomes durable",
+          "duration": "5:56",
+          "role": "explainer"
+        }
+      ]
     },
     {
       "code": "F10.8",
@@ -2455,7 +2490,14 @@ globalThis.MACHIAVELLI_CURRICULUM = {
       "reflect": "Think of the last time someone materially disagreed with a decision you owned.",
       "action": "Write down who changed a decision, how you responded and what happened afterwards. Schedule a quarterly audit.",
       "outcome": "Is safe, consequential dissent still reaching you?",
-      "videos": []
+      "videos": [
+        {
+          "id": "15GdHDoWj9joLh6gOaaIfmFeF_F8iLbyS",
+          "title": "F10.8 - The standing self-diagnostic: \"who tells me no now?\"",
+          "duration": "7:07",
+          "role": "explainer"
+        }
+      ]
     }
   ]
 };
