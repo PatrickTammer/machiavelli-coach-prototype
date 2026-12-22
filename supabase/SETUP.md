@@ -30,3 +30,14 @@ The coaching chat uses a server-side Groq integration. Follow [AI_SETUP.md](../A
 to install the separate quota migration and add the private provider key to Vercel.
 Chat text is sent to Groq for replies, not saved in Supabase. Journal widgets are
 not included in AI requests.
+
+## 6. Enable optional workplace context
+
+Run [workplace-profiles.sql](./workplace-profiles.sql) in the Supabase SQL Editor. The
+account-specific JSON document stores only the workplace description the user
+chooses to save and whether they have seen the optional intake. Row-level
+security limits reading, saving, and deleting the document to its owner.
+The chat API retrieves the document with the user's verified bearer token and
+includes its allowed fields as background when calling Groq. It is kept out of
+the shared reference library and its citations. Users can edit or clear the
+document from their account.
