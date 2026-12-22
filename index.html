@@ -266,12 +266,11 @@
     .form-notice { font-size: 13px; color: var(--muted); margin-top: 10px; }
     .form-status { font-size: 13px; color: #9d5148; margin: 10px 0 0; }
     .profile-panel { margin-top: 20px; }
-    .profile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; margin-top: 19px; }
+    .profile-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 19px; }
     .profile-fields label { display: block; color: #40554b; font-size: 13px; font-weight: 700; }
-    .profile-fields textarea { display: block; width: 100%; min-height: 76px; margin-top: 6px; padding: 10px; border: 1px solid #dce5e0; border-radius: 10px; resize: vertical; color: var(--ink); font-size: 14px; font-weight: 400; background: #fff; }
+    .profile-fields textarea { display: block; width: 100%; min-height: 152px; margin-top: 6px; padding: 12px; border: 1px solid #dce5e0; border-radius: 10px; resize: vertical; color: var(--ink); font-size: 14px; font-weight: 400; background: #fff; }
     .profile-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
     @media (max-width: 1100px) and (min-width: 681px) { .path-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 680px) { .profile-fields { grid-template-columns: 1fr; } }
     .module-lessons { display: grid; padding: 8px 12px 12px; gap: 7px; }
     .week-row.lesson-link { width: 100%; text-align: left; color: var(--ink); cursor: pointer; }
     .week-row.lesson-link:hover, .week-row.lesson-link:focus-visible { border-color: #9bbcac; box-shadow: 0 0 0 3px rgba(47,110,86,.1); outline: none; }
