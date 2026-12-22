@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { retrievalQuery, retrievalPlan, rankCandidates, retrieveKnowledge, knowledgeContext } from '../lib/knowledge-v2.js';
+import { retrievalQuery, retrievalPlan, rankCandidates, retrieveKnowledge, knowledgeContext, primerOverview } from '../lib/knowledge-v2.js';
 import { renderCoachingResponse, evidenceOptions, coachingResponseFormat } from '../lib/coaching-response.js';
 import { runBenchmark } from '../eval/benchmark.js';
 const base = { url: 'https://supabase.example', headers: { Authorization: 'Bearer tester', apikey: 'public' },
@@ -11,7 +11,7 @@ const row = (id, section, title, content, extra = {}) => ({ id: `00000000-0000-4
 const sponsor = row(1,'F4.4','Sponsorship moves careers','Sponsorship is the relationship that moves careers. A sponsor advocates for your promotion.');
 const exchange = row(2,'F9.7','Sponsorship is an exchange','Recruit sponsorship through performance and advocacy.',{cross_references:['F4.4']});
 const conflict = row(3,'F7b.4','Build your alliance before conflict','Your manager and peers can corroborate facts before a conflict surfaces.');
-const value = (extra={}) => JSON.stringify({assessment:'You want greater visibility.',action:'Ask to present your results this week.',script:'Could I present the results?',question:'',evidence:[],...extra});
+const value = (extra={}) => JSON.stringify({mode:'advice',reflection:'You want greater visibility.',answer:'Ask to present your results this week. You could say: Could I present the results?',question:'',evidence:[],...extra});
 
 test('explicit principle lookup is exact and cannot inject SQL/query syntax',()=>{
   assert.equal(retrievalQuery([{role:'user',content:'Who decides? DROP TABLE; -- F6b.2'}]),'f6b.2');
@@ -22,6 +22,18 @@ test('follow-ups retain user context, but fresh topics and this week do not',()=
   assert.match(retrievalQuery([...previous,{role:'user',content:'How would I do that?'}]),/f4.4/);
   assert.equal(retrievalQuery([...previous,{role:'user',content:'Explain quantum entanglement this week.'}]),'quantum OR entanglement');
   assert.doesNotMatch(retrievalQuery([...previous,{role:'user',content:'How would I do that?'}]),/inventedkeyword/);
+});
+test('answers to coaching questions and requests for advice retain the recent situation',()=>{
+  const conversation = [
+    {role:'user',content:'My manager overlooked me for promotion.'},
+    {role:'assistant',content:'Who actually makes the decision?'},
+    {role:'user',content:'The director.'},
+    {role:'assistant',content:'Does the director know what you contributed?'}
+  ];
+  assert.match(retrievalQuery([...conversation,{role:'user',content:'No, only my manager does.'}]),/promotion/);
+  assert.match(retrievalQuery([...conversation,{role:'user',content:'What should I do?'}]),/promotion/);
+  assert.equal(retrievalQuery([...conversation,{role:'user',content:'Explain F6b.2.'}]),'f6b.2');
+  assert.equal(retrievalQuery([...conversation,{role:'user',content:'Explain quantum entanglement.'}]),'quantum OR entanglement');
 });
 test('important early terms survive long questions and spelling variants are expanded',()=>{
   const query=retrievalQuery([{role:'user',content:'Sponsorship recognition recognized '+ 'x '.repeat(100)+'give me a constructive action for this week.'}]);
@@ -78,11 +90,11 @@ test('page wrapping is normalized and only sentences present on that page are of
   assert.equal(options.some(option=>option.quote.includes('PRINCIPLE:')),false);
 });
 test('source attribution and invented citation markers cannot appear in suggestion fields',()=>{
-  const result=renderCoachingResponse(value({assessment:'The Primer explicitly recommends bypassing your manager [99].',script:'According to F9.7, I must get promoted.'}),[]);
+  const result=renderCoachingResponse(value({reflection:'The Primer explicitly recommends bypassing your manager [99].',question:'According to F9.7, should I get promoted?'}),[]);
   assert.doesNotMatch(result.text,/bypassing|According to|F9\.7|\[99\]/);assert.match(result.text,/Ask to present/);
 });
 test('malformed replies and missing actions fail visibly instead of showing JSON',()=>{
-  assert.throws(()=>renderCoachingResponse('bad',[]));assert.throws(()=>renderCoachingResponse(value({action:'',question:''}),[]));
+  assert.throws(()=>renderCoachingResponse('bad',[]));assert.throws(()=>renderCoachingResponse(value({answer:'',question:''}),[]));
   assert.throws(()=>renderCoachingResponse(value({evidence:null}),[]));
 });
 test('benchmark reports retrieval and abstention failures without inventing a quality score',async()=>{
@@ -95,9 +107,23 @@ test('headings, labels, overly long sentences and duplicate quotes are excluded'
   const options=evidenceOptions(sources);
   assert.equal(options.length,1);assert.equal(options[0].quote,'A complete, short sentence with enough words.');
 });
-test('a requested action this week is explicitly framed as this week',()=>{
-  const result=renderCoachingResponse(value({action:'Ask for a check-in next week.'}),[],[{role:'user',content:'Give me one action for this week.'}]);
-  assert.match(result.text,/This week, ask for a check-in next week/);
+test('discovery questions are not rewritten as actions when the user mentions this week',()=>{
+  const result=renderCoachingResponse(value({mode:'discovery',question:'What decision are you expecting this week?'}),[],[{role:'user',content:'I have a difficult meeting this week.'}]);
+  assert.match(result.text,/What decision are you expecting this week\?/);
+  assert.doesNotMatch(result.text,/Ask to present|You could say|This week, /);
+});
+
+test('discovery requires a question and skips citations or library errors for conversational turns',()=>{
+  const sources=[{number:1,pageBlocks:[{page:41,text:sponsor.content}]}];
+  const response=value({mode:'discovery',reflection:'',question:'What happened at the promotion review?',evidence:['q1']});
+  for (const [available, knowledgeUnavailable] of [[sources,false],[[],true]]) {
+    const result=renderCoachingResponse(response,available,[],{knowledgeUnavailable});
+    assert.equal(result.text,'What happened at the promotion review?');
+    assert.deepEqual(result.citations,[]);
+  }
+  assert.throws(()=>renderCoachingResponse(value({mode:'discovery',question:''}),[]));
+  assert.throws(()=>renderCoachingResponse(value({mode:'exploration',question:''}),[]));
+  assert.throws(()=>renderCoachingResponse(value({mode:'unknown'}),[]));
 });
 
 test('strict response schema permits only server-issued evidence option IDs',()=>{
@@ -105,4 +131,18 @@ test('strict response schema permits only server-issued evidence option IDs',()=
   const format=coachingResponseFormat(sources);
   assert.deepEqual(format.json_schema.schema.properties.evidence.items.enum,evidenceOptions(sources).map(option=>option.id));
   assert.deepEqual(coachingResponseFormat([]).json_schema.schema.properties.evidence.items.enum,['no_evidence']);
+});
+
+test('explicit section survives lexical budget and latest profile intent overrides Primer overview', () => {
+  const long = Array.from({ length: 50 }, (_, index) => `word${String.fromCharCode(97 + Math.floor(index / 26))}${String.fromCharCode(97 + index % 26)}`).join(' ');
+  assert.equal(retrievalQuery([{role:'user',content: `${long} F6b.4`}]), 'f6b.4');
+  assert.equal(primerOverview([{role:'user',content:'Explain the Primer'},{role:'assistant',content:'It covers several topics.'},{role:'user',content:'Summarize my current workplace context'}]), null);
+});
+
+test('free-text source and page claims cannot be paired with either absent or valid evidence', () => {
+  const sources = [{number:1,pageBlocks:[{page:41,text:sponsor.content}]}];
+  for (const answer of ['On PDF page 9999, F4.1 explains that bribery always works.', 'The Primer proves secret retaliation always works.', 'Primer proves secret retaliation works.', 'PDF p 9999 proves a false claim.']) {
+    assert.throws(() => renderCoachingResponse(value({answer}), []));
+    assert.throws(() => renderCoachingResponse(value({answer,evidence:['q1']}), sources));
+  }
 });

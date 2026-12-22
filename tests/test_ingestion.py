@@ -45,6 +45,24 @@ class IngestionTests(unittest.TestCase):
             changed = create_import(pages, b'changed-pdf', 'Resource', 'resource', 'v2', output)
             self.assertNotEqual(first['id'], changed['id'])
 
+    def test_reimport_replaces_old_chunks_and_units_when_skip_pages_change(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            pages = [{'page': 1, 'text': 'F1.1 - First\nPRINCIPLE: First principle.'},
+                     {'page': 2, 'text': 'F1.2 - Second\nPRINCIPLE: Second principle.'}]
+            first = create_import(pages, b'pdf', 'Resource', 'resource', 'v1', output)
+            second = create_import(pages, b'pdf', 'Resource', 'resource', 'v1', output, skip_pages={1})
+            self.assertEqual(first['id'], second['id'])
+            with (output / 'units.csv').open() as stream:
+                rows = list(csv.DictReader(stream))
+            self.assertEqual(len(rows), 1)
+            self.assertEqual((rows[0]['section'], rows[0]['page_start']), ('F1.2', '2'))
+            sql = (output / 'import.private.sql').read_text()
+            for table in ('knowledge_chunks', 'knowledge_units'):
+                self.assertLess(sql.index(f'delete from public.{table}'), sql.index(f'insert into public.{table}'))
+            self.assertTrue(sql.startswith('begin;'))
+            self.assertTrue(sql.rstrip().endswith('commit;'))
+
     def test_complete_principle_keeps_tail_and_exact_page_map(self):
         pages = [{'page': 41, 'text': 'F4.4 - Sponsorship\nPRINCIPLE: Recruit sponsors.\nAsk for guidance.'},
                  {'page': 42, 'text': 'Before advocacy. See F9.7.\nF4.5 - Agenda\nPRINCIPLE: Set it.'}]
