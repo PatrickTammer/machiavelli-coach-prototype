@@ -28,6 +28,52 @@ async function readAudio(request, mimeType) {
   return size ? new Blob(chunks, { type: mimeType }) : null;
 }
 
+// Check RIFF chunk boundaries independently of the metadata parser. PCM audio
+// has a deterministic frame count, even when a fact chunk claims otherwise.
+function inspectWave(bytes) {
+  if (bytes.length < 12 || bytes.readUInt32LE(4) !== bytes.length - 8) return null;
+  let formatOffset = null, formatSize = 0, dataSize = null, factSamples = null;
+  for (let offset = 12; offset < bytes.length;) {
+    if (offset + 8 > bytes.length) return null;
+    const name = bytes.toString('ascii', offset, offset + 4);
+    const size = bytes.readUInt32LE(offset + 4);
+    const start = offset + 8;
+    const next = start + size + (size % 2);
+    if (next > bytes.length) return null;
+    if (name === 'fmt ') {
+      if (formatOffset !== null || size < 16) return null;
+      formatOffset = start;
+      formatSize = size;
+    } else if (name === 'data') {
+      if (dataSize !== null || formatOffset === null || !size) return null;
+      dataSize = size;
+    } else if (name === 'fact') {
+      if (factSamples !== null || size < 4) return null;
+      factSamples = bytes.readUInt32LE(start);
+    }
+    offset = next;
+  }
+  if (formatOffset === null || dataSize === null) return null;
+  let codec = bytes.readUInt16LE(formatOffset);
+  if (codec === 0xfffe) {
+    // WAVE_FORMAT_EXTENSIBLE carries the real format code in its subtype GUID.
+    if (formatSize < 40 || bytes.readUInt16LE(formatOffset + 16) < 22) return null;
+    const suffix = bytes.subarray(formatOffset + 28, formatOffset + 40);
+    if (suffix.equals(Buffer.from('00001000800000aa00389b71', 'hex'))) codec = bytes.readUInt32LE(formatOffset + 24);
+  }
+  if (codec !== 1 && codec !== 3) return { duration: null };
+  const channels = bytes.readUInt16LE(formatOffset + 2);
+  const sampleRate = bytes.readUInt32LE(formatOffset + 4);
+  const byteRate = bytes.readUInt32LE(formatOffset + 8);
+  const blockAlign = bytes.readUInt16LE(formatOffset + 12);
+  const bitDepth = bytes.readUInt16LE(formatOffset + 14);
+  if (!channels || !sampleRate || !blockAlign || !bitDepth || bitDepth % 8
+    || blockAlign !== channels * bitDepth / 8 || byteRate !== sampleRate * blockAlign || dataSize % blockAlign) return null;
+  const frames = dataSize / blockAlign;
+  if (factSamples !== null && factSamples !== frames) return null;
+  return { duration: frames / sampleRate };
+}
+
 async function validateAudio(audio, format) {
   const bytes = Buffer.from(await audio.arrayBuffer());
   const header = bytes.toString('ascii', 0, 12);
@@ -40,11 +86,13 @@ async function validateAudio(audio, format) {
     mp3: header.startsWith('ID3') || (bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0)
   };
   if (!signatures[format.extension]) return 415;
+  const wave = format.extension === 'wav' ? inspectWave(bytes) : { duration: null };
+  if (!wave) return 415;
   let metadata;
   try { metadata = await parseBuffer(bytes, undefined, { duration: true, skipCovers: true }); }
   catch { return 415; }
   const details = metadata.format;
-  const durations = [details.duration, details.containerDuration, ...(details.trackInfo || []).map(track => track.duration)]
+  const durations = [wave.duration, details.duration, details.containerDuration, ...(details.trackInfo || []).map(track => track.duration)]
     .filter(value => Number.isFinite(value) && value > 0);
   if (!details.hasAudio || details.hasVideo || !durations.length) return 415;
   // Allow half a second for MediaRecorder encoder padding and timer jitter.

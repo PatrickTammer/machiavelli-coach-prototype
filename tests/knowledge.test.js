@@ -139,6 +139,20 @@ test('explicit section survives lexical budget and latest profile intent overrid
   assert.equal(primerOverview([{role:'user',content:'Explain the Primer'},{role:'assistant',content:'It covers several topics.'},{role:'user',content:'Summarize my current workplace context'}]), null);
 });
 
+test('Primer overview follows clear references but stops when the user starts another topic', () => {
+  const primer = [{role:'user',content:'Summarize the Operator’s Primer.'},{role:'assistant',content:'It describes organizational influence.'}];
+  for (const content of ['Summarize how project budgets work.', 'What is emotional intelligence?', 'Tell me about time management.']) {
+    assert.equal(primerOverview([...primer,{role:'user',content}]), null);
+  }
+  for (const content of ['Summarize it again.', 'Summarize those modules.', 'What are its key takeaways?', 'Summarize module 6b.']) {
+    assert.equal(primerOverview([...primer,{role:'user',content}]).lessonCount, 95);
+  }
+  const continued = [...primer,{role:'user',content:'Summarize it.'},{role:'assistant',content:'Its modules cover leadership.'}];
+  assert.equal(primerOverview([...continued,{role:'user',content:'Explain those modules in more detail.'}]).lessonCount, 95);
+  const changed = [...primer,{role:'user',content:'Tell me about project budgets.'},{role:'assistant',content:'Budgets allocate resources.'}];
+  assert.equal(primerOverview([...changed,{role:'user',content:'Summarize it.'}]), null);
+});
+
 test('free-text source and page claims cannot be paired with either absent or valid evidence', () => {
   const sources = [{number:1,pageBlocks:[{page:41,text:sponsor.content}]}];
   for (const answer of ['On PDF page 9999, F4.1 explains that bribery always works.', 'The Primer proves secret retaliation always works.', 'Primer proves secret retaliation works.', 'PDF p 9999 proves a false claim.']) {
