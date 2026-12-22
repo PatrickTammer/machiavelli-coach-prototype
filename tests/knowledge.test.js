@@ -67,7 +67,7 @@ test('server owns exact quotations and pages; model can select only known option
   const result=renderCoachingResponse(value({evidence:[option.id]}),sources);
   assert.deepEqual(result.citations,[1]);assert.match(result.text,/\[1, PDF p\. 41\]/);
   for(const evidence of [['unknown'],[{source:1,page:42,quote:option.quote}],['q99']]){
-    const invalid=renderCoachingResponse(value({evidence}),sources);assert.deepEqual(invalid.citations,[]);assert.match(invalid.text,/general coaching/);
+    const invalid=renderCoachingResponse(value({evidence}),sources);assert.deepEqual(invalid.citations,[]);assert.match(invalid.text,/could not verify/);
   }
 });
 test('page wrapping is normalized and only sentences present on that page are offered',()=>{
