@@ -27,16 +27,23 @@
     async getWorkplaceProfile(userId) {
       if (!client || user?.id !== userId) throw new Error('Sign in to view your workplace context.');
       const { data, error } = await client.from('workplace_profiles')
-        .select('workplace_context,onboarding_seen').eq('user_id', userId).maybeSingle();
+        .select('workplace_context,onboarding_seen,revision').eq('user_id', userId).maybeSingle();
       if (error) throw new Error('Could not load your workplace context.');
       return data;
     },
-    async saveWorkplaceProfile(userId, context) {
+    async saveWorkplaceProfile(userId, context, expectedRevision) {
       if (!client || user?.id !== userId) throw new Error('Sign in to save your workplace context.');
-      const { error } = await client.from('workplace_profiles').upsert({
-        user_id: userId, workplace_context: context, onboarding_seen: true
-      }, { onConflict: 'user_id' });
-      if (error) throw new Error('Could not save your workplace context. Please try again.');
+      const table = client.from('workplace_profiles');
+      const values = { workplace_context: context, onboarding_seen: true };
+      // Postgres checks the revision in the same transaction as the write.
+      const { data, error } = expectedRevision === null
+        ? await table.insert({ user_id: userId, ...values }).select('revision').single()
+        : await table.update(values).eq('user_id', userId).eq('revision', expectedRevision).select('revision').maybeSingle();
+      if (error?.code === '23505' || (!error && !data)) {
+        throw Object.assign(new Error('Workplace context changed elsewhere.'), { code: 'PROFILE_CONFLICT' });
+      }
+      if (error || !Number.isSafeInteger(data?.revision)) throw new Error('Could not save your workplace context. Please try again.');
+      return data.revision;
     },
     requireSignIn: () => showGate(workspace ? 'Please sign in to chat with Velli.' : 'Please sign in to run the retrieval checks.')
   });
