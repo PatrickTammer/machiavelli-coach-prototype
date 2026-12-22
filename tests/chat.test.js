@@ -229,6 +229,8 @@ test('a Primer summary uses the entire curriculum without requiring lexical matc
   const context = JSON.parse(calls.at(-1).body).messages[1].content;
   const outline = JSON.parse(context.split('CURRICULUM_OUTLINE_JSON\n')[1].split('\nEND_CURRICULUM_OUTLINE_JSON')[0]);
   assert.equal(outline.modules.length, 12);
+  assert.equal(outline.moduleCount, 12);
+  assert.match(result.reply, /12 modules, 95 lessons/);
   assert.equal(outline.lessonCount, 95);
   assert.equal(outline.modules.flatMap(module => module.lessons).length, 95);
 });
