@@ -100,7 +100,11 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
         }
       }
       overview = primerOverview(messages);
-      if (!overview) {
+      const latest = messages.at(-1).content;
+      const profileQuestion = /\b(?:summari[sz]e|recap|describe|show|list|what (?:do you know|have you saved))\b/i.test(latest)
+        && /\b(?:workplace (?:context|profile)|saved (?:context|profile))\b/i.test(latest)
+        && !/\b(?:primer|reference|principle|advice|recommend|should|apply)\b/i.test(latest);
+      if (!overview && !profileQuestion) {
         try {
           sources = await retrieveKnowledge({ messages, url, headers, signal, fetchImpl });
         } catch {
