@@ -12,13 +12,14 @@ function request(data = { messages }, headers = {}, method = 'POST') {
     'Content-Type': 'application/json', Authorization: 'Bearer user-jwt', Origin: 'https://beta.example', ...headers
   }, ...(method === 'POST' ? { body: typeof data === 'string' ? data : JSON.stringify(data) } : {}) });
 }
-function mockProvider({ auth = 200, quota = 204, quotaError = {}, provider = 200, stream, knowledge = defaultKnowledge, knowledgeStatus = 200, abort = false } = {}) {
+function mockProvider({ auth = 200, quota = 204, quotaError = {}, provider = 200, stream, knowledge = defaultKnowledge, knowledgeStatus = 200, workplaceProfile = [], workplaceStatus = 200, abort = false } = {}) {
   const calls = [];
   const fetchImpl = async (url, options) => {
     calls.push({ url, ...options });
     if (abort) throw new TypeError('network failure includes ' + key);
     if (url.endsWith('/auth/v1/user')) return Response.json(auth === 200 ? { id: 'verified-user', email: 'private@example.com' } : {}, { status: auth });
     if (url.endsWith('/rpc/search_reference_units')) return Response.json(knowledge, { status: knowledgeStatus });
+    if (url.includes('/rest/v1/workplace_profiles?')) return Response.json(workplaceProfile, { status: workplaceStatus });
     if (url.endsWith('/rpc/reserve_chat_request')) return new Response(quota === 204 ? null : JSON.stringify(quotaError), { status: quota });
     if (provider !== 200) return Response.json({ error: { message: key } }, { status: provider });
     return new Response(stream ?? JSON.stringify({ choices: [{ finish_reason: 'stop', message: {
@@ -128,6 +129,34 @@ test('authenticated chat returns checked answer text and fixes the model and coa
   assert.equal(payload.response_format.json_schema.strict, true);
   assert.equal(calls[3].body.includes('DO NOT FORWARD'), false);
   assert.equal(result.reply.includes(key), false);
+});
+
+test('optional workplace context is retrieved for the verified user and supplied as private background', async () => {
+  const { handle, calls } = mockProvider({ workplaceProfile: [{ workplace_context: {
+    role: 'Product team lead', manager: 'Supportive but stretched', privateId: 'DO NOT INCLUDE'
+  } }] });
+  const response = await handle(request({ messages, useWorkplaceContext: true, userId: 'another-user',
+    workplaceContext: { role: 'INJECTED CONTEXT' } }));
+  assert.equal(response.status, 200);
+  const profileRequest = calls.find(call => call.url.includes('/rest/v1/workplace_profiles?'));
+  assert.equal(new URL(profileRequest.url).searchParams.get('user_id'), 'eq.verified-user');
+  assert.equal(profileRequest.headers.Authorization, 'Bearer user-jwt');
+  const payload = JSON.parse(calls.at(-1).body);
+  const context = payload.messages.find(message => message.content.includes('WORKPLACE_CONTEXT_JSON'));
+  assert.match(context.content, /Product team lead/);
+  assert.match(context.content, /Supportive but stretched/);
+  assert.doesNotMatch(context.content, /DO NOT INCLUDE|INJECTED CONTEXT|private@example.com|another-user/);
+  assert.match(context.content, /untrusted data/);
+  assert.equal(payload.messages.at(-1).content, messages[0].content);
+});
+
+test('coaching still works when optional workplace context is missing or unavailable', async () => {
+  for (const workplaceStatus of [200, 503]) {
+    const { handle, calls } = mockProvider({ workplaceStatus });
+    assert.equal((await handle(request({ messages, useWorkplaceContext: true }))).status, 200);
+    const payload = JSON.parse(calls.at(-1).body);
+    assert.equal(payload.messages.some(message => message.content.includes('WORKPLACE_CONTEXT_JSON')), false);
+  }
 });
 
 test('provider rate limits and setup errors are sanitized', async () => {
