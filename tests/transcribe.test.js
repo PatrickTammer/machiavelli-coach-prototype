@@ -9,12 +9,17 @@ const env = { GROQ_API_KEY: key, MACHIAVELLI_QUOTA_SECRET: 'a'.repeat(64), SUPAB
 
 const recordings = { webm: readFileSync(new URL('./fixtures/tone.webm', import.meta.url)),
   mp4: readFileSync(new URL('./fixtures/tone.mp4', import.meta.url)) };
-function wav(seconds) {
-  const samples = Math.round(seconds * 8000), audio = Buffer.alloc(44 + samples * 2);
+function wav(seconds, factSamples = null) {
+  const samples = Math.round(seconds * 8000);
+  const dataOffset = factSamples === null ? 36 : 48;
+  const audio = Buffer.alloc(dataOffset + 8 + samples * 2);
   audio.write('RIFF'); audio.writeUInt32LE(audio.length - 8, 4); audio.write('WAVEfmt ', 8);
   audio.writeUInt32LE(16, 16); audio.writeUInt16LE(1, 20); audio.writeUInt16LE(1, 22);
   audio.writeUInt32LE(8000, 24); audio.writeUInt32LE(16000, 28); audio.writeUInt16LE(2, 32); audio.writeUInt16LE(16, 34);
-  audio.write('data', 36); audio.writeUInt32LE(samples * 2, 40);
+  if (factSamples !== null) {
+    audio.write('fact', 36); audio.writeUInt32LE(4, 40); audio.writeUInt32LE(factSamples, 44);
+  }
+  audio.write('data', dataOffset); audio.writeUInt32LE(samples * 2, dataOffset + 4);
   return audio;
 }
 recordings.wav = wav(1);
@@ -108,4 +113,23 @@ test('rejects invalid, mislabeled and over-duration audio before quota or provid
   assert.equal((await handle(request({ audio: recordings.webm, headers: { 'Content-Type': 'audio/mp4' } }))).status, 415);
   assert.equal((await handle(request({ audio: wav(90), headers: { 'Content-Type': 'audio/wav' } }))).status, 413);
   assert.ok(calls.every(call => call.url.endsWith('/auth/v1/user')));
+});
+
+test('independent PCM duration checks reject fact-chunk spoofing or inconsistent frame metadata', async () => {
+  const { calls, handle } = provider();
+  const headers = { 'Content-Type': 'audio/wav' };
+  const spoofed = wav(90, 8000);
+  assert.equal((await handle(request({audio:spoofed,headers}))).status,415);
+  assert.equal((await handle(request({audio:wav(90,720000),headers}))).status,413);
+  const badBlockAlign = wav(1);
+  badBlockAlign.writeUInt16LE(4,32);
+  const badByteRate = wav(1);
+  badByteRate.writeUInt32LE(32000,28);
+  const badDataLength = wav(1);
+  badDataLength.writeUInt32LE(100000,40);
+  for(const audio of [badBlockAlign,badByteRate,badDataLength,wav(1).subarray(0,-2)]) {
+    assert.equal((await handle(request({audio,headers}))).status,415);
+  }
+  assert.ok(calls.every(call=>call.url.endsWith('/auth/v1/user')));
+  assert.equal((await handle(request({audio:wav(1,8000),headers}))).status,200);
 });

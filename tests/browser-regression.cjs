@@ -8,6 +8,9 @@ const origin = 'https://machiavelli.test';
 const fixture = `
   let user = { id: 'fixture-A', email: 'fixture-A@example.test' }, authCallback;
   const session = () => user ? { user, access_token: 'fixture-token' } : null;
+  const profiles = new Map(['fixture-A', 'fixture-B'].map(id => [id, {
+    workplace_context: {}, onboarding_seen: true, revision: 0
+  }]));
   const rows = new Map(['fixture-A', 'fixture-B'].map(id => [id, [{
     id: id + '-note', type: 'Note', title: id + ' journal', content: id + ' private note', created_at: '2026-01-01T00:00:00Z'
   }]]));
@@ -15,7 +18,7 @@ const fixture = `
   window.qa = {
     readDelay: 0, writeDelay: 0, writeError: false, authError: false, signupDelay: 0, profileDelay: 0,
     change(id) { user = id ? { id, email: id + '@example.test' } : null; authCallback?.('SIGNED_IN', session()); },
-    rows
+    rows, profiles
   };
   window.supabase = { createClient: () => ({
     auth: {
@@ -28,8 +31,24 @@ const fixture = `
     from: table => ({
       select: () => ({eq: (_field, owner) => ({
         order: async () => { const value = [...(rows.get(owner) || [])]; await pause(qa.readDelay); return {data:value}; },
-        maybeSingle: async () => {await pause(qa.profileDelay);return {data:{workplace_context:{},onboarding_seen:true}};}
+        maybeSingle: async () => {await pause(qa.profileDelay);return {data:profiles.get(owner) || null};}
       })}),
+      insert: value => ({select: () => ({single: async () => {
+        await pause(qa.writeDelay);
+        if (qa.writeError) return {error:{message:'simulated write failure'}};
+        if (profiles.has(value.user_id)) return {error:{code:'23505'}};
+        profiles.set(value.user_id, {...value, revision:0});
+        return {data:{revision:0}};
+      }})}),
+      update: values => ({eq: (_field, owner) => ({eq: (_revision, expected) => ({select: () => ({maybeSingle: async () => {
+        await pause(qa.writeDelay);
+        if (qa.writeError) return {error:{message:'simulated write failure'}};
+        const current = profiles.get(owner);
+        if (!current || current.revision !== expected) return {data:null,error:null};
+        const revision = current.revision + 1;
+        profiles.set(owner, {...current,...values,revision});
+        return {data:{revision}};
+      }})})})}),
       upsert: async value => {
         const fail = qa.writeError; await pause(qa.writeDelay);
         if (fail) return {error:{message:'simulated insert failure'}};
@@ -157,6 +176,55 @@ async function run() {
     await nav('situation'); await nav('journal'); await page.waitForTimeout(450);
     assert.equal(await page.locator('.view.active').getAttribute('id'), 'view-journal');
     console.log('Delayed workplace navigation: PASS');
+
+    await page.evaluate(() => {qa.profileDelay=0;qa.writeDelay=600;qa.change('fixture-C');});
+    await nav('situation');
+    await page.locator('#onboarding-context-form textarea[name="role"]').fill('First submitted job');
+    await page.locator('#onboarding-context-form button[type="submit"]').click();
+    await nav('account');
+    const job = page.locator('#account-context-form textarea[name="role"]');
+    const saveProfile = page.locator('#account-context-form button[type="submit"]');
+    assert.equal(await saveProfile.isDisabled(), true);
+    await job.fill('Newer job draft');
+    await page.waitForFunction(() => !document.querySelector('#account-context-form button[type="submit"]').disabled);
+    assert.equal(await job.inputValue(), 'Newer job draft');
+    assert.match(await page.locator('#account-context-status').innerText(), /newer edits/);
+    assert.equal(await page.evaluate(() => qa.profiles.get('fixture-C').workplace_context.role), 'First submitted job');
+    await page.evaluate(() => qa.writeDelay=20);
+    await saveProfile.click();
+    await page.waitForFunction(() => !document.querySelector('#account-context-form button[type="submit"]').disabled);
+    assert.equal(await page.evaluate(() => qa.profiles.get('fixture-C').workplace_context.role), 'Newer job draft');
+    assert.equal(await page.evaluate(() => qa.profiles.get('fixture-C').revision), 1);
+
+    await job.fill('Local revised job');
+    await page.locator('#account-context-form textarea[name="manager"]').fill('Local manager edit');
+    await page.evaluate(() => {
+      const saved=qa.profiles.get('fixture-C');
+      qa.profiles.set('fixture-C',{...saved,revision:saved.revision+1,workplace_context:{role:'Remote job change',organization:'Remote organization'}});
+    });
+    await saveProfile.click();
+    await page.waitForFunction(() => document.querySelector('#account-context-status').textContent.includes('changed in another session')
+      && !document.querySelector('#account-context-form button[type="submit"]').disabled);
+    assert.equal(await job.inputValue(), 'Local revised job');
+    assert.equal(await page.locator('#account-context-form textarea[name="manager"]').inputValue(), 'Local manager edit');
+    assert.equal(await page.locator('#account-context-form textarea[name="organization"]').inputValue(), 'Remote organization');
+    assert.equal(await page.evaluate(() => qa.profiles.get('fixture-C').workplace_context.role), 'Remote job change');
+    await saveProfile.click();
+    await page.waitForFunction(() => !document.querySelector('#account-context-form button[type="submit"]').disabled);
+    assert.deepEqual(await page.evaluate(() => qa.profiles.get('fixture-C').workplace_context), {
+      role:'Local revised job',organization:'Remote organization',manager:'Local manager edit'
+    });
+    await job.fill('Save during account transition');
+    await page.evaluate(() => qa.writeDelay=600);
+    await saveProfile.click();
+    await page.evaluate(() => qa.change('fixture-B'));
+    await nav('account');
+    assert.equal(await job.inputValue(), '');
+    await page.evaluate(() => qa.change('fixture-C'));
+    await nav('account');
+    await page.waitForFunction(() => !document.querySelector('#account-context-form button[type="submit"]').disabled);
+    assert.equal(await job.inputValue(), 'Save during account transition');
+    console.log('Profile drafts, serialized saves, revision conflicts and account transitions: PASS');
 
     await page.setViewportSize({width:320,height:568}); await nav('home');
     await page.locator('#velli-toggle').click();

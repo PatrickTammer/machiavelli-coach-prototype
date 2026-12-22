@@ -250,6 +250,20 @@ test('a Primer summary uses the entire curriculum without requiring lexical matc
   assert.equal(outline.modules.flatMap(module => module.lessons).length, 95);
 });
 
+test('a new topic after a Primer summary is retrieved normally and has no misleading outline attribution', async () => {
+  const {handle,calls} = mockProvider({knowledge:[],stream:completion({mode:'direct',answer:'Budgets allocate resources against project milestones.'})});
+  const conversation = [
+    {role:'user',content:'Summarize the Operator’s Primer.'},
+    {role:'assistant',content:'It describes organizational influence.'},
+    {role:'user',content:'Summarize how project budgets work.'}
+  ];
+  const result = await readChatReply(await handle(request({messages:conversation})),()=>{});
+  assert.ok(calls.some(call=>call.url.includes('search_reference_units')));
+  assert.doesNotMatch(calls.at(-1).body,/CURRICULUM_OUTLINE_JSON/);
+  assert.match(result.reply,/Budgets allocate resources/);
+  assert.doesNotMatch(result.reply,/curriculum outline|12 modules, 95 lessons/);
+});
+
 test('discovery and exploration carry a dialogue forward before showing tailored advice', async () => {
   const conversation = [{ role: 'user', content: 'My manager keeps overlooking me for promotion.' }];
   const turns = [
