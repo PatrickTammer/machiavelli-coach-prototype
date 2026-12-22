@@ -52,22 +52,6 @@ service-role key for this integration.
   Primer summaries use the existing learning curriculum outline. Exact source
   quotations remain restricted to verified retrieved passages.
 
-## Voice input
-
-Apply [supabase/voice-limits.sql](./supabase/voice-limits.sql) after the chat
-quota migration. The separate authenticated quota allows 10 transcriptions per
-user per UTC day, 80 per app per UTC day, 25 per app per hour and 8 per minute.
-The same server-only `GROQ_API_KEY` is used by `/api/transcribe` for Whisper
-Large V3 Turbo. Groq's own free-tier frequency and audio-duration limits apply.
-
-On supported HTTPS browsers, tap the microphone, record for up to 60 seconds,
-then tap stop. A recording (up to 2 MiB) is sent to Groq for transcription. The
-app keeps the audio in memory for the request and does not store it in Supabase
-or browser storage. The transcript joins the editable message draft and is
-sent to the coaching model only when the user selects Send. Replies remain text.
-New chat, sign-out, leaving the chat or hiding the page cancels in-progress voice
-input. Enable Groq Zero Data Retention for transcription as well as chat.
-
 ## Verification
 
 Run `npm test` with Node.js 24. Tests use fake credentials and mocked network
