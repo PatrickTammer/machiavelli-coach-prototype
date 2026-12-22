@@ -3,15 +3,17 @@
   gate.id = 'beta-auth-gate';
   gate.innerHTML = '<div class="beta-auth-card"><div class="beta-mark">M</div><p class="beta-kicker">MACHIAVELLI PRIVATE BETA</p><h1 id="beta-title">Your private coaching space</h1><p id="beta-copy">Sign in or create an account to continue. Journal widgets are saved to your account.</p><form id="beta-form"><label>Email<input id="beta-email" type="email" autocomplete="email" required></label><label>Password<input id="beta-password" type="password" autocomplete="current-password" minlength="8" required></label><button class="button" id="beta-submit" type="submit">Sign in</button></form><button class="text-btn" id="beta-toggle" type="button">New here? Create an account</button><p id="beta-status" role="status" aria-live="polite"></p></div>';
   const style = document.createElement('style');
-  style.textContent = '#beta-auth-gate{position:fixed;inset:0;z-index:1000;background:rgba(245,247,246,.98);display:grid;place-items:center;padding:20px}#beta-auth-gate[hidden]{display:none}.beta-auth-card{width:min(100%,440px);background:#fff;border:1px solid #e3eae7;border-radius:22px;padding:32px;box-shadow:0 18px 48px rgba(26,49,41,.12)}.beta-mark{width:42px;height:42px;border-radius:13px;background:#176b56;color:#d9f37a;display:grid;place-items:center;font-weight:800}.beta-kicker{margin-top:20px!important;color:#176b56;font-size:11px;font-weight:800;letter-spacing:1px}.beta-auth-card h1{font-size:30px;margin:7px 0}.beta-auth-card #beta-copy{color:#6a7a75;margin-bottom:22px}.beta-auth-card label{display:block;font-size:12px;font-weight:700;margin:12px 0}.beta-auth-card input{display:block;width:100%;margin-top:6px;padding:11px;border:1px solid #dce5e0;border-radius:10px}.beta-auth-card #beta-submit{width:100%;margin-top:8px}.beta-auth-card #beta-status{min-height:20px;margin-top:14px;color:#9d5148;font-size:13px}.beta-signout{margin-left:auto;border:1px solid #dce5e0;background:white;border-radius:9px;padding:6px 9px;color:#52635d;font-size:11px;cursor:pointer}@media(max-width:600px){.beta-auth-card{padding:24px}}';
+  style.textContent = '#beta-auth-gate{position:fixed;inset:0;z-index:1000;background:rgba(245,247,246,.98);display:grid;place-items:center;padding:20px}#beta-auth-gate[hidden]{display:none}.beta-auth-card{width:min(100%,440px);background:#fff;border:1px solid #e3eae7;border-radius:22px;padding:32px;box-shadow:0 18px 48px rgba(26,49,41,.12)}.beta-mark{width:42px;height:42px;border-radius:13px;background:#176b56;color:#d9f37a;display:grid;place-items:center;font-weight:800}.beta-kicker{margin-top:20px!important;color:#176b56;font-size:11px;font-weight:800;letter-spacing:1px}.beta-auth-card h1{font-size:30px;margin:7px 0}.beta-auth-card #beta-copy{color:#6a7a75;margin-bottom:22px}.beta-auth-card label{display:block;font-size:12px;font-weight:700;margin:12px 0}.beta-auth-card input{display:block;width:100%;margin-top:6px;padding:11px;border:1px solid #dce5e0;border-radius:10px}.beta-auth-card #beta-submit{width:100%;margin-top:8px}.beta-auth-card #beta-status{min-height:20px;margin-top:14px;color:#9d5148;font-size:13px}@media(max-width:600px){.beta-auth-card{padding:24px}}';
   document.head.append(style);
   document.body.append(gate);
   const $ = (s) => document.querySelector(s);
   const form = $('#beta-form'), status = $('#beta-status'), submit = $('#beta-submit'), toggle = $('#beta-toggle');
   let client, user, signUpMode = false;
   const setStatus = (message, error = false) => { status.textContent = message; status.style.color = error ? '#9d5148' : '#176b56'; };
-  const showGate = (message = '') => { gate.hidden = false; setStatus(message); };
-  const hideGate = () => { gate.hidden = true; };
+  const workspace = $('.app'), chatDrawer = $('#velli-drawer');
+  workspace.inert = true;
+  const showGate = (message = '') => { workspace.inert = true; chatDrawer.inert = true; gate.hidden = false; setStatus(message); };
+  const hideGate = () => { workspace.inert = false; chatDrawer.inert = false; gate.hidden = true; };
   window.MachiavelliAuth = Object.freeze({
     async getSession() {
       if (!client) return null;
@@ -26,21 +28,37 @@
     const previousId = user?.id || null;
     user = userData || null;
     if (previousId !== (user?.id || null)) window.dispatchEvent(new CustomEvent('machiavelli:auth', { detail: { userId: user?.id || null } }));
+    const email = user?.email || '';
+    const initials = email ? email.slice(0, 2).toUpperCase() : 'CW';
+    $('.user strong').textContent = email || 'Your workspace';
+    $('.user small').textContent = user ? 'Private beta account' : 'Personal coaching';
+    $('.user').title = email || 'Your account';
+    $('.user .avatar').textContent = initials;
+    $('.mobile-account').textContent = initials;
+    $('#account-avatar').textContent = initials;
+    $('#account-email').textContent = email || (user ? 'Unavailable' : '');
+    $('#account-verification').textContent = user ? (user.email_confirmed_at ? 'Verified' : 'Pending') : '';
+    $('#account-created').textContent = user?.created_at
+      ? new Date(user.created_at).toLocaleDateString(undefined, { dateStyle: 'medium' })
+      : '';
+    $('#account-status').textContent = '';
     if (!user) { showGate(); return; }
     hideGate();
-    const userBlock = document.querySelector('.user');
-    if (userBlock) {
-      const strong = userBlock.querySelector('strong');
-      const small = userBlock.querySelector('small');
-      if (strong) strong.textContent = user.email || 'Beta tester';
-      if (small) small.textContent = 'Private beta account';
-      if (!document.getElementById('beta-signout')) {
-        const button = document.createElement('button'); button.id = 'beta-signout'; button.className = 'beta-signout'; button.textContent = 'Sign out';
-        button.addEventListener('click', async () => { await client.auth.signOut(); }); userBlock.append(button);
-      }
-    }
     loadWidgets();
   }
+  $('#beta-signout').addEventListener('click', async () => {
+    const button = $('#beta-signout');
+    button.disabled = true;
+    $('#account-status').textContent = '';
+    try {
+      const { error } = await client.auth.signOut();
+      if (error) $('#account-status').textContent = 'Could not sign out. Please try again.';
+    } catch {
+      $('#account-status').textContent = 'Could not sign out. Please try again.';
+    } finally {
+      button.disabled = false;
+    }
+  });
   function addText(parent, tag, text, className) { const el = document.createElement(tag); el.textContent = text || ''; if (className) el.className = className; parent.append(el); return el; }
   async function loadWidgets() {
     const list = $('#journal-widgets'); if (!list || !client || !user) return;
