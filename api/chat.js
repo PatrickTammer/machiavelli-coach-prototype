@@ -1,10 +1,9 @@
 import { coachingResponseFormat, renderCoachingResponse } from '../lib/coaching-response.js';
 import { COACHING_PROMPT } from '../lib/coaching-prompt-v2.js';
-import { retrieveKnowledge, knowledgeContext } from '../lib/knowledge-v2.js';
+import { retrieveKnowledge, knowledgeContext, primerOverview } from '../lib/knowledge-v2.js';
 import { workplaceContextMessage } from '../lib/workplace-context.js';
+import { supabaseConnection } from '../lib/supabase-api.js';
 
-const PUBLIC_SUPABASE_URL = 'https://xejtafyxfplzunuqolvz.supabase.co';
-const PUBLIC_SUPABASE_KEY = 'sb_publishable_2YTRK9fux_7_rG8k32x-zw_QK_3dP8l';
 const MODEL = 'openai/gpt-oss-20b';
 const MAX_BODY_BYTES = 40000;
 
@@ -77,27 +76,16 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
     catch (error) { return failure(error.status || 400, error.status ? error.message : 'Please send a shorter message or start a new chat.'); }
     if (!env.GROQ_API_KEY) return failure(503, 'Velli is being set up. Please try again soon.');
 
-    const url = (env.SUPABASE_URL || PUBLIC_SUPABASE_URL).replace(/\/$/, '');
-    const headers = { apikey: env.SUPABASE_ANON_KEY || PUBLIC_SUPABASE_KEY, Authorization: token };
+    const { url, headers } = supabaseConnection(env, token);
     const aborter = new AbortController();
     const signal = AbortSignal.any([request.signal, aborter.signal, AbortSignal.timeout(45000)]);
-    let upstream, sources;
+    let upstream, sources = [], overview = null, knowledgeUnavailable = false;
     try {
       const auth = await fetchImpl(`${url}/auth/v1/user`, { headers, signal });
       if (auth.status === 401 || auth.status === 403) return failure(401, 'Your session expired. Please sign in again.');
       if (!auth.ok) return failure(503, 'Sign-in could not be checked. Please try again.');
       const user = await auth.json();
       if (!user.id || user.is_anonymous) return failure(401, 'Please sign in to chat with Velli.');
-      try {
-        sources = await retrieveKnowledge({ messages, url, headers, signal, fetchImpl });
-      } catch {
-        return failure(503, 'Velli could not check the reference library. Please try again.');
-      }
-      if (!sources.length) {
-        aborter.abort();
-        return checkedReply({ text: 'I could not find a supporting passage for that question in the reference library. Try describing a workplace situation and the outcome you want, or ask about a specific Primer principle. I will look for relevant evidence before suggesting a next step.',
-          citations: [], evidenceStatus: 'no_support' });
-      }
       let privateContext = null;
       if (useWorkplaceContext) {
         try {
@@ -109,6 +97,14 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
           }
         } catch {
           // Coaching remains available if an optional context document cannot be retrieved.
+        }
+      }
+      overview = primerOverview(messages);
+      if (!overview) {
+        try {
+          sources = await retrieveKnowledge({ messages, url, headers, signal, fetchImpl });
+        } catch {
+          knowledgeUnavailable = true;
         }
       }
       // Durable, atomic quotas use this user's verified JWT, never a service-role key.
@@ -128,8 +124,9 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
         method: 'POST', signal,
         headers: { Authorization: `Bearer ${env.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: MODEL, messages: [{ role: 'system', content: COACHING_PROMPT },
-          { role: 'system', content: knowledgeContext(sources) }, ...(privateContext ? [privateContext] : []), ...messages],
-          max_completion_tokens: 1800, reasoning_effort: 'low', include_reasoning: false,
+          { role: 'system', content: knowledgeContext(sources, overview, knowledgeUnavailable) },
+          ...(privateContext ? [privateContext] : useWorkplaceContext ? [{ role: 'system', content: 'No saved workplace context is available for this request. Do not invent profile details or claim the user has not saved any information.' }] : []), ...messages],
+          max_completion_tokens: overview ? 3000 : 1800, reasoning_effort: 'low', include_reasoning: false,
           response_format: coachingResponseFormat(sources), stream: false })
       });
       if (upstream.status === 429) return failure(429, 'The AI service has reached its free allowance. Please try again later.', { 'Retry-After': '60' });
@@ -143,7 +140,7 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
       const payload = await upstream.json();
       const choice = payload.choices?.[0];
       if (choice?.finish_reason !== 'stop') throw new Error('Incomplete response');
-      const result = renderCoachingResponse(choice.message?.content, sources, messages);
+      const result = renderCoachingResponse(choice.message?.content, sources, messages, { overview, knowledgeUnavailable });
       // No unvalidated draft, JSON, or model-generated citation reaches the browser.
       return checkedReply(result, sources);
     } catch {

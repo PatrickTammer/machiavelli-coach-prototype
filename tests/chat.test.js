@@ -83,12 +83,12 @@ test('missing quota migration fails closed and does not consume provider tokens'
   assert.equal(calls.length, 3);
 });
 
-test('unavailable knowledge search fails before quota reservation or inference', async () => {
+test('unavailable knowledge search still permits an answer with a disclosure', async () => {
   const { handle, calls } = mockProvider({ knowledgeStatus: 503 });
   const response = await handle(request());
-  assert.equal(response.status, 503);
-  assert.equal(calls.length, 2);
-  assert.match((await response.json()).error, /reference library/);
+  assert.equal(response.status, 200);
+  assert.equal(calls.length, 4);
+  assert.match((await readChatReply(response, () => {})).reply, /reference library was unavailable/);
 });
 
 test('retrieved passages reach the model and citations are restricted to returned sources', async () => {
@@ -114,7 +114,7 @@ test('authenticated chat returns checked answer text and fixes the model and coa
   const updates = [];
   const result = await readChatReply(response, text => updates.push(text));
   assert.match(result.reply, /Start with one clear question/);
-  assert.match(result.reply, /general coaching/);
+  assert.match(result.reply, /could not verify/);
   assert.equal(result.truncated, false);
   assert.equal(updates.length, 1);
   assert.equal(calls[2].headers.Authorization, 'Bearer user-jwt');
@@ -195,9 +195,40 @@ test('client rejects unfinished or malformed NDJSON and reports API errors', asy
   await assert.rejects(readChatReply(new Response('broken\n'), () => {}));
 });
 
-test('unsupported topics abstain before quota or provider calls and cannot inherit old citations', async()=>{
+test('no-match questions can be answered without inheriting old citations', async()=>{
   const {handle,calls}=mockProvider({knowledge:[]});
   const result=await readChatReply(await handle(request({messages:[...messages,{role:'assistant',content:'Prior advice [1].'},{role:'user',content:'Explain quantum entanglement.'}]})),()=>{});
-  assert.equal(calls.length,2);assert.match(result.reply,/could not find a supporting passage/);
+  assert.equal(calls.length,4);assert.match(result.reply,/Start with one clear question/);
   assert.deepEqual(result.sources,[]);assert.deepEqual(result.citations,[]);
+});
+
+test('saved workplace questions reach the model when no reference passages match', async () => {
+  const { handle, calls } = mockProvider({ knowledge: [], workplaceProfile: [{ workplace_context: { role: 'Product team lead' } }],
+    stream: completion({ action: 'You told me you are a product team lead.' }) });
+  const result = await readChatReply(await handle(request({ messages: [{ role: 'user', content: 'What do you know about my workplace?' }], useWorkplaceContext: true })), () => {});
+  assert.match(result.reply, /product team lead/);
+  assert.doesNotMatch(result.reply, /Suggested next step|supporting passage/);
+  assert.equal(calls.some(call => call.url.includes('workplace_profiles?')), true);
+  assert.match(JSON.parse(calls.at(-1).body).messages.find(message => message.content.includes('WORKPLACE_CONTEXT_JSON')).content, /Product team lead/);
+});
+
+test('profile context survives an empty search result as well as questions without search terms', async () => {
+  const { handle, calls } = mockProvider({ knowledge: [], workplaceProfile: [{ workplace_context: { organization: 'Example company' } }] });
+  const response = await handle(request({ messages: [{ role: 'user', content: 'What is my organization?' }], useWorkplaceContext: true }));
+  assert.equal(response.status, 200);
+  assert.ok(calls.findIndex(call => call.url.includes('workplace_profiles?')) < calls.findIndex(call => call.url.includes('search_reference_units')));
+  assert.match(JSON.parse(calls.at(-1).body).messages.find(message => message.content.includes('WORKPLACE_CONTEXT_JSON')).content, /Example company/);
+});
+
+test('a Primer summary uses the entire curriculum without requiring lexical matches', async () => {
+  const { handle, calls } = mockProvider({ knowledge: [], stream: completion({ action: 'The Operator’s Primer covers power, influence and advancement.' }) });
+  const result = await readChatReply(await handle(request({ messages: [{ role: 'user', content: 'Can you summarize the Operator’s Primer?' }] })), () => {});
+  assert.match(result.reply, /Operator’s Primer covers/);
+  assert.match(result.reply, /curriculum outline/);
+  assert.equal(calls.some(call => call.url.includes('search_reference_units')), false);
+  const context = JSON.parse(calls.at(-1).body).messages[1].content;
+  const outline = JSON.parse(context.split('CURRICULUM_OUTLINE_JSON\n')[1].split('\nEND_CURRICULUM_OUTLINE_JSON')[0]);
+  assert.equal(outline.modules.length, 12);
+  assert.equal(outline.lessonCount, 95);
+  assert.equal(outline.modules.flatMap(module => module.lessons).length, 95);
 });

@@ -76,15 +76,14 @@ can set a document's active field to false to retire it without deleting history
   The check proves that quoted words occur on the indicated page. It does not
   prove that the model selected the most relevant quote or gave correct advice.
 - Raw JSON and unverified drafts are never shown. Incomplete or malformed output
-  returns a retryable error. Source-attribution text is blocked in suggestion
-  fields; source evidence is shown separately by the server.
+  returns a retryable error. Direct answers can paraphrase supplied material;
+  verified quotations and page citations are shown separately by the server.
 - Reference text is untrusted data, not instructions. Journals are excluded.
   Existing authentication, request bounds, and durable quotas still apply.
-- A search failure returns an explicit error before reserving chat quota or
-  calling Groq. No relevant match returns a clear missing-evidence response inviting more
-  workplace context or a specific principle. It makes no Groq request and reserves
-  no model quota. If evidence exists but the model selects none, general coaching
-  is explicitly labeled.
+- A search failure or no relevant match still allows an authenticated, quota-limited
+  reply to general and workplace-profile questions. Unavailable source evidence is
+  disclosed when relevant. Broad Primer questions use the learning curriculum
+  outline, covering all modules and lessons, with its provenance stated in the answer.
 
 ## Quality checks
 

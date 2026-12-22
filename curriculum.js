@@ -1,6 +1,6 @@
 // Lesson content from the general edition of The Operator’s Primer, with section-specific practice prompts.
 // Video IDs refer to the matching files in the Explainer videos Drive folder.
-window.MACHIAVELLI_CURRICULUM = {
+globalThis.MACHIAVELLI_CURRICULUM = {
   "modules": [
     {
       "code": "M1",
