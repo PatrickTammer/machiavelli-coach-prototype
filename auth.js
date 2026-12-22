@@ -8,8 +8,9 @@
   document.body.append(gate);
   const $ = (s) => document.querySelector(s);
   const form = $('#beta-form'), status = $('#beta-status'), submit = $('#beta-submit'), toggle = $('#beta-toggle');
-  let client, user, signUpMode = false, generation = 0, journalRevision = 0;
-  const pendingWidgets = new Set(), widgetIds = new Map();
+  let client, user, signUpMode = false, generation = 0, journalRevision = 0, authRevision = 0;
+  let journalRows = [];
+  const pendingWidgets = new Set(), widgetIds = new Map(), pendingRemovals = new Set();
   const setStatus = (message, error = false) => { status.textContent = message; status.style.color = error ? '#9d5148' : '#176b56'; };
   const workspace = $('.app'), chatDrawer = $('#velli-drawer');
   const protectedContent = [workspace || $('#evaluation-workspace'), chatDrawer].filter(Boolean);
@@ -45,6 +46,7 @@
       if (error || !Number.isSafeInteger(data?.revision)) throw new Error('Could not save your workplace context. Please try again.');
       return data.revision;
     },
+    refreshJournal: () => loadWidgets(),
     requireSignIn: () => showGate(workspace ? 'Please sign in to chat with Velli.' : 'Please sign in to run the retrieval checks.')
   });
   function showSetup() { $('#beta-title').textContent = 'Beta setup is not finished'; $('#beta-copy').textContent = 'Add your Supabase project URL and anon key in supabase/config.js, then run supabase/schema.sql in the Supabase SQL Editor.'; form.hidden = true; toggle.hidden = true; showGate(''); }
@@ -53,7 +55,7 @@
     user = userData || null;
     if (previousId !== (user?.id || null)) {
       generation++; journalRevision++;
-      pendingWidgets.clear(); widgetIds.clear();
+      pendingWidgets.clear(); widgetIds.clear(); pendingRemovals.clear(); journalRows = [];
       if ($('#journal-widgets')) $('#journal-widgets').replaceChildren();
       for (const id of ['widget-title', 'widget-body']) if ($(`#${id}`)) $(`#${id}`).value = '';
       for (const id of ['create-widget', 'export-reflection', 'export-apply']) if ($(`#${id}`)) $(`#${id}`).disabled = false;
@@ -107,25 +109,43 @@
       else toast('Could not refresh your Journal.');
       return;
     }
+    journalRows = data || [];
+    renderWidgets();
+  }
+  function renderWidgets() {
+    const list = $('#journal-widgets');
+    if (!list || !user) return;
+    const owner = user.id, accountGeneration = generation;
     list.replaceChildren();
-    if (!data || !data.length) { addText(list, 'div', 'Your private scratchpad is empty. Export a Reflection or Apply widget, or create a note above.', 'empty-journal'); return; }
-    data.forEach(widget => {
+    if (!journalRows.length) { addText(list, 'div', 'Your private scratchpad is empty. Export a Reflection or Apply widget, or create a note above.', 'empty-journal'); return; }
+    journalRows.forEach(widget => {
       const card = document.createElement('article'); card.className = 'journal-widget';
       const head = document.createElement('div'); head.className = 'widget-head';
       addText(head, 'span', widget.type, 'widget-type ' + String(widget.type || 'Note').toLowerCase());
       const time = addText(head, 'time', new Date(widget.created_at).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})); time.dateTime = widget.created_at;
       const remove = addText(head, 'button', 'Remove', 'widget-remove'); remove.type = 'button'; remove.setAttribute('aria-label', 'Remove ' + (widget.title || 'widget'));
+      remove.disabled = pendingRemovals.has(widget.id);
       remove.addEventListener('click', async () => {
-        if (generation !== accountGeneration || remove.disabled) return;
+        if (generation !== accountGeneration || pendingRemovals.has(widget.id)) return;
+        pendingRemovals.add(widget.id);
         remove.disabled = true;
         try {
           const {error} = await client.from('journal_widgets').delete().eq('id',widget.id).eq('user_id',owner);
           if (accountGeneration !== generation) return;
           if (error) throw error;
+          journalRevision++;
+          journalRows = journalRows.filter(row => row.id !== widget.id);
+          renderWidgets();
+          toast('Widget removed from your Journal.');
           await loadWidgets();
-          if (accountGeneration === generation) toast('Widget removed from your Journal.');
         } catch { if (accountGeneration === generation) toast('Could not remove this widget.'); }
-        finally { if (accountGeneration === generation) remove.disabled = false; }
+        finally {
+          if (accountGeneration === generation) {
+            pendingRemovals.delete(widget.id);
+            if (remove.isConnected) remove.disabled = false;
+            else if (journalRows.some(row => row.id === widget.id)) renderWidgets();
+          }
+        }
       });
       card.append(head); addText(card, 'h3', widget.title || 'Untitled widget'); addText(card, 'div', widget.content, 'widget-content'); list.append(card);
     });
@@ -141,9 +161,12 @@
       if (accountGeneration !== generation) return false;
       if (error) throw error;
       widgetIds.delete(fingerprint);
+      journalRevision++;
+      if (!journalRows.some(row => row.id === id)) journalRows.unshift({id, type, title, content, created_at: new Date().toISOString()});
+      renderWidgets();
+      toast(type + ' widget added to your Journal.');
       await loadWidgets();
       if (accountGeneration !== generation) return false;
-      toast(type + ' widget added to your Journal.');
       return true;
     } catch {
       if (accountGeneration === generation) toast('Could not save this widget. Please try again.');
@@ -180,13 +203,17 @@
   toggle.addEventListener('click', () => { signUpMode=!signUpMode; $('#beta-title').textContent=signUpMode?'Create your beta account':'Your private coaching space'; $('#beta-copy').textContent=signUpMode?'Use your email to create a private account. You may need to confirm it from your inbox.':'Sign in or create an account to continue. Journal widgets are saved to your account.'; submit.textContent=signUpMode?'Create account':'Sign in'; toggle.textContent=signUpMode?'Already have an account? Sign in':'New here? Create an account'; $('#beta-password').autocomplete=signUpMode?'new-password':'current-password'; setStatus(''); });
   form.addEventListener('submit', async (event) => {
     event.preventDefault(); if (!client || submit.disabled) return;
-    const creating = signUpMode;
+    const creating = signUpMode, submittedAuthRevision = authRevision;
     submit.disabled = toggle.disabled = true; setStatus(creating?'Creating account…':'Signing in…');
     const email=$('#beta-email').value.trim(), password=$('#beta-password').value;
     try {
       const result = creating ? await client.auth.signUp({email,password,options:{emailRedirectTo:location.origin}}) : await client.auth.signInWithPassword({email,password});
       if (result.error) { setStatus(result.error.message,true); return; }
       if (creating && !result.data.session) { setStatus('Account created. Check your email to confirm, then come back to sign in.'); return; }
+      if (result.data.session && authRevision === submittedAuthRevision) {
+        authRevision++;
+        setUser(result.data.session.user);
+      }
       setStatus('');
     } catch { setStatus('Could not connect. Check your internet connection and try again.', true); }
     finally { submit.disabled = toggle.disabled = false; }
@@ -196,8 +223,19 @@
     if (!url || !key) { showSetup(); return; }
     const sdk=document.createElement('script'); sdk.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
     sdk.onload=async () => {
-      try { client=window.supabase.createClient(url,key); const {data}=await client.auth.getSession(); setUser(data.session?.user); client.auth.onAuthStateChange((_event,session)=>setUser(session?.user)); }
-      catch(error) { showGate('Could not connect to Supabase: '+error.message); }
+      const initialRevision = authRevision;
+      try {
+        client = window.supabase.createClient(url,key);
+        client.auth.onAuthStateChange((_event, session) => {
+          authRevision++;
+          setUser(session?.user);
+        });
+        const {data, error} = await client.auth.getSession();
+        if (error) throw error;
+        if (authRevision === initialRevision) setUser(data.session?.user);
+      } catch {
+        if (!user && authRevision === initialRevision) showGate('Could not connect to Supabase. Check the network and try signing in again.');
+      }
     };
     sdk.onerror=()=>showGate('Could not load the Supabase client. Check the network and try again.'); document.head.append(sdk);
   }
