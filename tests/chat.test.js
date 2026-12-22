@@ -212,6 +212,15 @@ test('saved workplace questions reach the model when no reference passages match
   assert.match(JSON.parse(calls.at(-1).body).messages.find(message => message.content.includes('WORKPLACE_CONTEXT_JSON')).content, /Product team lead/);
 });
 
+test('explicit saved-profile summaries do not depend on unrelated reference matches', async () => {
+  const { handle, calls } = mockProvider({ workplaceProfile: [{ workplace_context: { role: 'Product lead' } }],
+    stream: completion({ action: 'You are a product lead.' }) });
+  const result = await readChatReply(await handle(request({ messages: [{ role: 'user', content: 'Can you summarize the workplace context that you have for me?' }], useWorkplaceContext: true })), () => {});
+  assert.match(result.reply, /product lead/);
+  assert.doesNotMatch(result.reply, /supporting passage/);
+  assert.equal(calls.some(call => call.url.includes('search_reference_units')), false);
+});
+
 test('profile context survives an empty search result as well as questions without search terms', async () => {
   const { handle, calls } = mockProvider({ knowledge: [], workplaceProfile: [{ workplace_context: { organization: 'Example company' } }] });
   const response = await handle(request({ messages: [{ role: 'user', content: 'What is my organization?' }], useWorkplaceContext: true }));
