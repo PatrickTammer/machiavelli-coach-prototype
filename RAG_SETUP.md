@@ -10,7 +10,8 @@ embedding-based semantic search or fine-tuning.
 
 Run `supabase/knowledge.sql`, then `supabase/knowledge-v2.sql` in the project's SQL
 Editor. Existing v1 chunks are retained for rollback. All resource tables use RLS:
-only signed-in, non-anonymous beta accounts can read active resources. Only a
+all signed-in, non-anonymous beta accounts can read active resources. Every new
+account may also view the learning curriculum and its linked explainer videos. Only a
 trusted database administrator can import, update, or retire resources. RPCs run
 with the caller's permissions. No service-role credential is used by the app.
 
@@ -36,8 +37,10 @@ Supabase Table Editor. It contains complete principle text, page_blocks JSON,
 and cross_references JSON. Leave the generated search_vector to Postgres.
 For a new document import documents.csv first, then chunks.csv and units.csv.
 
-For repeatable transactional imports with older versions retired atomically, run
-the generated private SQL through a trusted database connection:
+For repeatable transactional imports with older versions retired atomically, regenerate
+the private SQL using the current importer and run it through a trusted database
+connection. Reimporting the same version replaces that version's index, including
+obsolete rows and changed metadata:
 
 ```sh
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f .rag/primer/import.private.sql
@@ -70,7 +73,9 @@ can set a document's active field to false to retire it without deleting history
   literal sentences from physical page blocks, offers those options to the model,
   restricts IDs with the strict response schema, and constructs quotations and
   citations itself. The model cannot generate quotation text or page numbers.
-  Invalid quotes are omitted; absent verified evidence is explicitly disclosed.
+  Invalid quotes are omitted; absent verified evidence is disclosed when
+  relevant to an answer. Discovery questions have no appended evidence or
+  missing-evidence notices, so the dialogue can continue naturally.
 - Only cited source cards are displayed. Quotes have whitespace normalized for
   PDF line wrapping, but altered words and incorrect page numbers are rejected.
   The check proves that quoted words occur on the indicated page. It does not
@@ -104,7 +109,8 @@ whose rows have parsed page_blocks/cross_references, document metadata, and a
 positive rank. Candidate selection approximates lexical search and is not a
 substitute for the live Postgres evaluation.
 
-Manually review generated replies for supported advice, manager motive
+Manually review generated replies for useful discovery questions, whether
+personalized advice reflects newly supplied context, supported advice, manager motive
 assumptions, sponsorship versus mentorship, requested timing, exact quotations,
 and useful actions. Add failures to the development cases. Embeddings or a
 learned reranker should be justified by persistent measured retrieval misses;

@@ -164,7 +164,7 @@ def create_import(pages, pdf_bytes, title, slug, version, output, priority=50, s
                 'sha256': checksum, 'page_count': len(pages), 'priority': priority, 'active': True}
     rows = passages(pages, document_id, skip_pages)
     units = knowledge_units(pages, document_id, skip_pages)
-    if not rows:
+    if not rows or not units:
         raise ValueError('No readable passages. A scanned PDF needs OCR before import.')
     output.mkdir(parents=True, exist_ok=True)
     write_csv(output / 'documents.csv', [document])
@@ -172,17 +172,21 @@ def create_import(pages, pdf_bytes, title, slug, version, output, priority=50, s
     write_csv(output / 'units.csv', units)
     # SQL is repeatable and retires prior versions atomically. Keep it private.
     statements = ['begin;', 'set local standard_conforming_strings = on;',
+                  f'select pg_advisory_xact_lock(hashtextextended({sql_literal(slug)}, 0));',
                   f'update public.knowledge_documents set active = false where slug = {sql_literal(slug)};']
     columns = ', '.join(document)
     values = ', '.join(sql_literal(value) for value in document.values())
     assignments = ', '.join(f'{key} = excluded.{key}' for key in document if key != 'id')
     statements.append(f'insert into public.knowledge_documents ({columns}) values ({values}) on conflict (id) do update set {assignments};')
+    # Replace exactly this version's index; ordinal IDs may change meaning after re-extraction.
+    statements.extend([f'delete from public.knowledge_chunks where document_id = {sql_literal(document_id)};',
+                       f'delete from public.knowledge_units where document_id = {sql_literal(document_id)};'])
     columns = ', '.join(rows[0])
     values = ',\n'.join('(' + ', '.join(sql_literal(value) for value in row.values()) + ')' for row in rows)
-    statements.append(f'insert into public.knowledge_chunks ({columns}) values\n{values}\non conflict (id) do nothing;')
+    statements.append(f'insert into public.knowledge_chunks ({columns}) values\n{values}\n;')
     columns = ', '.join(units[0])
     values = ',\n'.join('(' + ', '.join(sql_literal(value) for value in row.values()) + ')' for row in units)
-    statements.append(f'insert into public.knowledge_units ({columns}) values\n{values}\non conflict (id) do update set content = excluded.content, page_blocks = excluded.page_blocks, cross_references = excluded.cross_references;')
+    statements.append(f'insert into public.knowledge_units ({columns}) values\n{values}\n;')
     statements.append('commit;')
     (output / 'import.private.sql').write_text('\n'.join(statements), encoding='utf-8')
     manifest = {**document, 'chunk_count': len(rows), 'unit_count': len(units), 'indexed_pages': sorted({row['page_start'] for row in rows}),

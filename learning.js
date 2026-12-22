@@ -26,20 +26,35 @@
     { title: 'Leadership', question: 'Become more effective at leading organizations?', modules: ['M10'] }
   ];
   const progressKey = id => `machiavelli:learning-progress:${id}`;
+  const completionKey = (id, code) => `${progressKey(id)}:${code}`;
   const focusKey = id => `machiavelli:learning-focus:${id}`;
+  const draftKey = id => `machiavelli:learning-drafts:${id}`;
 
   function readProgress(id) {
     if (!id) return new Set();
+    const result = new Set();
     try {
       const saved = JSON.parse(localStorage.getItem(progressKey(id)) || '[]');
-      return new Set(Array.isArray(saved) ? saved.filter(code => byCode.has(code)) : []);
-    } catch { return new Set(); }
+      if (Array.isArray(saved)) for (const code of saved) if (byCode.has(code)) result.add(code);
+    } catch { /* A malformed legacy value does not prevent reading newer completion keys. */ }
+    try {
+      for (const lesson of lessons) if (localStorage.getItem(completionKey(id, lesson.code)) === '1') result.add(lesson.code);
+    } catch { /* Progress is still available in this page. */ }
+    return result;
   }
 
-  function saveProgress() {
-    if (!accountId) return;
-    try { localStorage.setItem(progressKey(accountId), JSON.stringify([...completed])); }
-    catch { toast('Your progress could not be saved on this device.'); }
+  function saveProgress(code) {
+    if (!accountId) return false;
+    try { localStorage.setItem(completionKey(accountId, code), '1'); return true; }
+    catch { toast('Your progress could not be saved on this device.'); return false; }
+  }
+
+  function readDrafts(id) {
+    if (!id) return new Map();
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(draftKey(id)) || '[]');
+      return new Map(saved.filter(entry => Array.isArray(entry) && byCode.has(entry[0]) && entry[1] && typeof entry[1] === 'object'));
+    } catch { return new Map(); }
   }
 
   function readFocus(id) {
@@ -144,14 +159,17 @@
   }
 
   function captureDraft() {
+    if (!accountId) return;
     drafts.set(activeLesson.code, Object.fromEntries(fields.map(id => [id, $(id).value])));
+    try { sessionStorage.setItem(draftKey(accountId), JSON.stringify([...drafts])); }
+    catch { /* The draft remains available while this page is open. */ }
   }
 
   function loadDraft() {
     const defaults = { 'reflect-situation': '', 'reflect-reaction': '', 'reflect-review': '',
       action: activeLesson.action, when: '', success: activeLesson.outcome };
     const values = drafts.get(activeLesson.code) || defaults;
-    for (const id of fields) $(id).value = values[id] ?? defaults[id];
+    for (const id of fields) $(id).value = typeof values[id] === 'string' ? values[id] : defaults[id];
   }
 
   function syncVideo() {
@@ -305,25 +323,42 @@
   });
   $('finish-lesson').addEventListener('click', () => {
     completed.add(activeLesson.code);
-    saveProgress();
+    const saved = saveProgress(activeLesson.code);
     captureDraft();
     showView('path');
-    toast(`${activeLesson.code} lesson complete.`);
+    if (saved) toast(`${activeLesson.code} lesson complete.`);
   });
   window.addEventListener('machiavelli:auth', event => {
     const newId = event.detail?.userId || null;
     if (newId === accountId) return;
+    const oldId = accountId;
+    if (oldId) {
+      try { sessionStorage.removeItem(draftKey(oldId)); } catch {}
+    }
     accountId = newId;
     completed = readProgress(newId);
     focusModules = readFocus(newId);
-    // Reflection drafts belong to this session and must never cross accounts.
-    drafts = new Map();
+    // A tab may recover its own draft after reload; an account switch clears the previous account.
+    drafts = readDrafts(newId);
+    activeView = 'home';
     activeLesson = nextLesson();
     activeVideo = 0;
     activeStep = 'learn';
     renderLesson();
     selectStep('learn');
     showView('home');
+  });
+
+  for (const field of fields) $(field).addEventListener('input', captureDraft);
+  window.addEventListener('storage', event => {
+    if (!accountId || !event.key) return;
+    if (event.key === progressKey(accountId) || event.key.startsWith(`${progressKey(accountId)}:`)) {
+      for (const code of readProgress(accountId)) completed.add(code);
+      renderPath();
+    } else if (event.key === focusKey(accountId)) {
+      focusModules = readFocus(accountId);
+      if (activeView === 'path' || activeView === 'home') renderPath();
+    }
   });
 
   window.MachiavelliLearning = Object.freeze({

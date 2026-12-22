@@ -70,6 +70,7 @@ function setAccount(id) {
 async function save(form, nextContext, continueToChat) {
   const id = userId;
   const generation = revision;
+  const navigation = window.MachiavelliNavigation.revision();
   setBusy(form, true);
   status(form, 'Saving...');
   try {
@@ -79,7 +80,7 @@ async function save(form, nextContext, continueToChat) {
     seen = loaded = true;
     updateForms();
     status(form, nextContext && Object.keys(nextContext).length ? 'Workplace context saved.' : 'Workplace context cleared.');
-    if (continueToChat) showView('situation');
+    if (continueToChat && navigation === window.MachiavelliNavigation.revision()) showView('situation');
   } catch {
     if (generation === revision) status(form, 'Could not save your workplace context. Please try again.');
   } finally {
@@ -98,6 +99,7 @@ for (const form of forms) {
 $('clear-context').addEventListener('click', () => save(forms[1], {}, false));
 $('skip-context').addEventListener('click', async () => {
   const generation = revision;
+  const navigation = window.MachiavelliNavigation.revision();
   seen = true;
   if (loaded) {
     // Persist the decision only when the saved document was successfully retrieved.
@@ -106,14 +108,15 @@ $('skip-context').addEventListener('click', async () => {
     catch { /* A failed optional save must not prevent coaching. */ }
     finally { if (generation === revision) setBusy(forms[0], false); }
   }
-  if (generation === revision) showView('situation');
+  if (generation === revision && navigation === window.MachiavelliNavigation.revision()) showView('situation');
 });
 
 window.MachiavelliProfile = Object.freeze({
   async openSituation() {
     const generation = revision;
+    const navigation = window.MachiavelliNavigation.revision();
     await loading;
-    if (generation !== revision) return;
+    if (generation !== revision || navigation !== window.MachiavelliNavigation.revision()) return;
     if (seen) showView('situation');
     else {
       updateForms();

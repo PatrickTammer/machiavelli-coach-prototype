@@ -2,15 +2,23 @@ import { coachingResponseFormat, renderCoachingResponse } from '../lib/coaching-
 import { COACHING_PROMPT } from '../lib/coaching-prompt-v2.js';
 import { retrieveKnowledge, knowledgeContext, primerOverview } from '../lib/knowledge-v2.js';
 import { workplaceContextMessage } from '../lib/workplace-context.js';
-import { supabaseConnection } from '../lib/supabase-api.js';
+import { supabaseConnection, quotaReservationBody, quotaSecretConfigured } from '../lib/supabase-api.js';
+import { MAX_USER_MESSAGE_CHARS, MAX_ASSISTANT_MESSAGE_CHARS, MAX_CONTEXT_CHARS, MAX_COMPLETED_TURNS } from '../lib/chat-context.js';
 
 const MODEL = 'openai/gpt-oss-20b';
-const MAX_BODY_BYTES = 40000;
+// JSON escaping can expand a character to six bytes, plus envelope overhead.
+const MAX_BODY_BYTES = MAX_CONTEXT_CHARS * 6 + 4096;
 
 function failure(status, message, headers = {}) {
   return Response.json({ error: message }, {
     status, headers: { 'Cache-Control': 'no-store', ...headers }
   });
+}
+
+function dailyRetryAfter() {
+  const now = new Date();
+  const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  return String(Math.max(1, Math.ceil((midnight - now.getTime()) / 1000)));
 }
 
 function checkedReply(result, sources = []) {
@@ -47,20 +55,20 @@ async function readMessages(request) {
     text += decoder.decode();
   } finally { reader.releaseLock(); }
   const { messages, useWorkplaceContext } = JSON.parse(text);
-  if (!Array.isArray(messages) || !messages.length || messages.length > 11 || messages.length % 2 !== 1) {
+  if (!Array.isArray(messages) || !messages.length || messages.length > MAX_COMPLETED_TURNS * 2 + 1 || messages.length % 2 !== 1) {
     throw new Error('Invalid conversation');
   }
   let length = 0;
   const clean = messages.map((message, index) => {
     const role = index % 2 === 0 ? 'user' : 'assistant';
     if (!message || message.role !== role || typeof message.content !== 'string' ||
-        !message.content.trim() || message.content.length > (role === 'user' ? 2000 : 8000)) {
+        !message.content.trim() || message.content.length > (role === 'user' ? MAX_USER_MESSAGE_CHARS : MAX_ASSISTANT_MESSAGE_CHARS)) {
       throw new Error('Invalid message');
     }
     length += message.content.length;
     return { role, content: message.content.trim() };
   });
-  if (length > 8000) throw new Error('Conversation exceeds context limit');
+  if (length > MAX_CONTEXT_CHARS) throw new Error('Conversation exceeds context limit');
   return { messages: clean, useWorkplaceContext: useWorkplaceContext === true };
 }
 
@@ -74,7 +82,7 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
     let messages, useWorkplaceContext;
     try { ({ messages, useWorkplaceContext } = await readMessages(request)); }
     catch (error) { return failure(error.status || 400, error.status ? error.message : 'Please send a shorter message or start a new chat.'); }
-    if (!env.GROQ_API_KEY) return failure(503, 'Velli is being set up. Please try again soon.');
+    if (!env.GROQ_API_KEY || !quotaSecretConfigured(env)) return failure(503, 'Velli is being set up. Please try again soon.');
 
     const { url, headers } = supabaseConnection(env, token);
     const aborter = new AbortController();
@@ -86,6 +94,19 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
       if (!auth.ok) return failure(503, 'Sign-in could not be checked. Please try again.');
       const user = await auth.json();
       if (!user.id || user.is_anonymous) return failure(401, 'Please sign in to chat with Velli.');
+      // The verified user JWT identifies the account; the server secret authorizes reservation.
+      const quota = await fetchImpl(`${url}/rest/v1/rpc/reserve_chat_request`, {
+        method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: quotaReservationBody(env), signal
+      });
+      if (!quota.ok) {
+        const problem = await quota.json().catch(() => ({}));
+        if (problem.code === 'P0001' && /^CHAT_(DAILY|MINUTE)_LIMIT$/.test(problem.message)) {
+          return failure(429, problem.message === 'CHAT_DAILY_LIMIT'
+            ? 'The daily beta chat allowance is used up. Please try again later.'
+            : 'Velli is getting several messages. Please wait a minute and try again.', { 'Retry-After': problem.message === 'CHAT_DAILY_LIMIT' ? dailyRetryAfter() : '60' });
+        }
+        return failure(503, 'Velli is being set up. Please try again soon.');
+      }
       let privateContext = null;
       if (useWorkplaceContext) {
         try {
@@ -99,11 +120,11 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
           // Coaching remains available if an optional context document cannot be retrieved.
         }
       }
-      overview = primerOverview(messages);
       const latest = messages.at(-1).content;
       const profileQuestion = /\b(?:summari[sz]e|recap|describe|show|list|what (?:do you know|have you saved))\b/i.test(latest)
         && /\b(?:workplace (?:context|profile)|saved (?:context|profile))\b/i.test(latest)
         && !/\b(?:primer|reference|principle|advice|recommend|should|apply)\b/i.test(latest);
+      overview = profileQuestion ? null : primerOverview(messages);
       if (!overview && !profileQuestion) {
         try {
           sources = await retrieveKnowledge({ messages, url, headers, signal, fetchImpl });
@@ -111,26 +132,13 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
           knowledgeUnavailable = true;
         }
       }
-      // Durable, atomic quotas use this user's verified JWT, never a service-role key.
-      const quota = await fetchImpl(`${url}/rest/v1/rpc/reserve_chat_request`, {
-        method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: '{}', signal
-      });
-      if (!quota.ok) {
-        const problem = await quota.json().catch(() => ({}));
-        if (problem.code === 'P0001' && /^CHAT_(DAILY|MINUTE)_LIMIT$/.test(problem.message)) {
-          return failure(429, problem.message === 'CHAT_DAILY_LIMIT'
-            ? 'The daily beta chat allowance is used up. Please try again later.'
-            : 'Velli is getting several messages. Please wait a minute and try again.', { 'Retry-After': '60' });
-        }
-        return failure(503, 'Velli is being set up. Please try again soon.');
-      }
       upstream = await fetchImpl('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST', signal,
         headers: { Authorization: `Bearer ${env.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: MODEL, messages: [{ role: 'system', content: COACHING_PROMPT },
           { role: 'system', content: knowledgeContext(sources, overview, knowledgeUnavailable) },
           ...(privateContext ? [privateContext] : useWorkplaceContext ? [{ role: 'system', content: 'No saved workplace context is available for this request. Do not invent profile details or claim the user has not saved any information.' }] : []), ...messages],
-          max_completion_tokens: overview ? 3000 : 1800, reasoning_effort: 'low', include_reasoning: false,
+          max_completion_tokens: overview ? 3800 : 3000, reasoning_effort: 'medium', include_reasoning: false,
           response_format: coachingResponseFormat(sources), stream: false })
       });
       if (upstream.status === 429) return failure(429, 'The AI service has reached its free allowance. Please try again later.', { 'Retry-After': '60' });
