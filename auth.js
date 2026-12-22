@@ -21,6 +21,20 @@
       if (error || !data.session) return null;
       return { userId: data.session.user.id, accessToken: data.session.access_token };
     },
+    async getWorkplaceProfile(userId) {
+      if (!client || user?.id !== userId) throw new Error('Sign in to view your workplace context.');
+      const { data, error } = await client.from('workplace_profiles')
+        .select('workplace_context,onboarding_seen').eq('user_id', userId).maybeSingle();
+      if (error) throw new Error('Could not load your workplace context.');
+      return data;
+    },
+    async saveWorkplaceProfile(userId, context) {
+      if (!client || user?.id !== userId) throw new Error('Sign in to save your workplace context.');
+      const { error } = await client.from('workplace_profiles').upsert({
+        user_id: userId, workplace_context: context, onboarding_seen: true
+      }, { onConflict: 'user_id' });
+      if (error) throw new Error('Could not save your workplace context. Please try again.');
+    },
     requireSignIn: () => showGate('Please sign in to chat with Velli.')
   });
   function showSetup() { $('#beta-title').textContent = 'Beta setup is not finished'; $('#beta-copy').textContent = 'Add your Supabase project URL and anon key in supabase/config.js, then run supabase/schema.sql in the Supabase SQL Editor.'; form.hidden = true; toggle.hidden = true; showGate(''); }
@@ -96,9 +110,9 @@
     } else if (button.id === 'export-reflection') {
       const situation=$('#reflect-situation').value, reaction=$('#reflect-reaction').value, review=$('#reflect-review').value;
       if (!situation.trim() || !reaction.trim()) { toast('Add the situation and how you responded before exporting.'); return; }
-      await saveWidget('Reflect','M1 · F1.1 reflection',[['Recent situation',situation],['How I responded',reaction],['What I noticed / would try differently',review]]);
+      await saveWidget('Reflect',window.MachiavelliLearning.widgetTitle('Reflect'),[['Recent situation',situation],['How I responded',reaction],['What I noticed / would try differently',review]]);
     } else {
-      await saveWidget('Apply','M1 · F1.1 apply learning',[['Action this week',$('#action').value],['When',$('#when').value],['What I want to learn',$('#success').value]]);
+      await saveWidget('Apply',window.MachiavelliLearning.widgetTitle('Apply'),[['Action this week',$('#action').value],['When',$('#when').value],['What I want to learn',$('#success').value]]);
     }
   }, true);
   toggle.addEventListener('click', () => { signUpMode=!signUpMode; $('#beta-title').textContent=signUpMode?'Create your beta account':'Your private coaching space'; $('#beta-copy').textContent=signUpMode?'Use your email to create a private account. You may need to confirm it from your inbox.':'Sign in or create an account to continue. Journal widgets are saved to your account.'; submit.textContent=signUpMode?'Create account':'Sign in'; toggle.textContent=signUpMode?'Already have an account? Sign in':'New here? Create an account'; $('#beta-password').autocomplete=signUpMode?'new-password':'current-password'; setStatus(''); });

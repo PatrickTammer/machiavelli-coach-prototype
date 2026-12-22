@@ -64,18 +64,19 @@
     .section-head { display: flex; justify-content: space-between; align-items: end; margin: 32px 0 14px; gap: 12px; }
     .section-head p { font-size: 13px; color: var(--muted); margin-top: 5px; }
     .text-btn { border: 0; background: transparent; color: var(--green); font-weight: 700; font-size: 13px; padding: 8px 2px; }
-    .path-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 17px; }
-    .path-card { border: 1px solid var(--line); background: white; border-radius: var(--radius); box-shadow: 0 5px 18px rgba(30,54,46,.025); padding: 23px; text-align: left; transition: transform .16s, box-shadow .16s, border-color .16s; color: var(--ink); }
+    .path-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 17px; }
+    .path-card { display: flex; flex-direction: column; border: 1px solid var(--line); background: white; border-radius: var(--radius); box-shadow: 0 5px 18px rgba(30,54,46,.025); padding: 23px; text-align: left; transition: transform .16s, box-shadow .16s, border-color .16s; color: var(--ink); }
     .path-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: #bed7cb; }
     .path-card.selected { border-color: var(--green); box-shadow: 0 0 0 2px #b9d6c8; }
     .card-top { display: flex; justify-content: space-between; align-items: flex-start; }
     .icon-tile { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 13px; font-size: 20px; }
     .tile-lime { background: #eff6d8; }
+    .tile-blue { background: var(--blue); }
     .tile-lavender { background: var(--lavender); }
     .round-arrow { width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 50%; display: grid; place-items: center; color: var(--green); }
     .path-card h3 { margin: 19px 0 7px; font-size: 19px; }
     .path-card p { color: #687871; font-size: 13px; max-width: 405px; min-height: 42px; }
-    .card-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 19px; }
+    .card-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 19px; }
     .tag { font-size: 11px; color: #62736c; padding: 5px 9px; background: #f2f6f4; border-radius: 20px; font-weight: 620; }
     .tag.green { color: var(--green); background: var(--green-2); }
     .below-grid { display: grid; grid-template-columns: 1.25fr .75fr; gap: 17px; margin-top: 20px; }
@@ -233,6 +234,68 @@
     .week-copy strong { display: block; font-size: 13px; }
     .week-copy p { color: #7a8982; font-size: 12px; }
     .week-row .week-action { font-size: 11px; color: var(--green); font-weight: 700; }
+    .path-wrap { max-width: 880px; }
+    .path-progress-panel { display: flex; align-items: center; justify-content: space-between; gap: 18px; background: #eaf3ee; border-color: #dce9e2; }
+    .path-progress-panel > div { min-width: 0; flex: 1; }
+    .path-progress-panel h3 { margin: 7px 0; }
+    .path-progress-panel p:not(.eyebrow) { color: #66786f; font-size: 13px; }
+    .path-progress-panel .button { flex-shrink: 0; }
+    .path-modules { display: grid; gap: 12px; }
+    .module-group { background: white; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+    .module-group summary { display: flex; align-items: center; gap: 13px; padding: 18px; cursor: pointer; list-style: none; }
+    .module-group summary::-webkit-details-marker { display: none; }
+    .module-group summary:focus-visible { outline: 3px solid #94c6b4; outline-offset: -3px; }
+    .module-group[open] summary { border-bottom: 1px solid var(--line); background: #f9fcfa; }
+    .module-code { flex: 0 0 auto; min-width: 42px; padding: 8px 5px; border-radius: 10px; text-align: center; background: var(--green-2); color: var(--green); font-size: 12px; font-weight: 760; }
+    .module-summary { min-width: 0; flex: 1; }
+    .module-summary strong { display: block; font-size: 15px; }
+    .module-summary p { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .module-count { color: var(--green); font-size: 12px; font-weight: 700; white-space: nowrap; }
+    .module-chevron { color: var(--muted); font-size: 16px; transition: transform .16s; }
+    .module-group[open] .module-chevron { transform: rotate(90deg); }
+    .module-group.inactive { background: #edf0ee; color: #78847e; }
+    .module-group.inactive .module-code { background: #e0e5e2; color: #78847e; }
+    .module-group.inactive .module-count { color: #78847e; }
+    .module-inactive-row { display: flex; align-items: center; gap: 13px; padding: 18px; }
+    .focus-questions { display: grid; gap: 12px; margin-bottom: 20px; }
+    .focus-option { display: flex; align-items: center; gap: 13px; padding: 16px; background: white; border: 1px solid var(--line); border-radius: 14px; cursor: pointer; }
+    .focus-option:has(input:checked) { border-color: #8bbba4; background: #eff7f2; }
+    .focus-option input { flex-shrink: 0; width: 20px; height: 20px; accent-color: var(--green); }
+    .focus-option strong { display: block; margin-bottom: 3px; }
+    .focus-option span span { display: block; font-size: 13px; color: var(--muted); }
+    .form-notice { font-size: 13px; color: var(--muted); margin-top: 10px; }
+    .form-status { font-size: 13px; color: #9d5148; margin: 10px 0 0; }
+    .profile-panel { margin-top: 20px; }
+    .profile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; margin-top: 19px; }
+    .profile-fields label { display: block; color: #40554b; font-size: 13px; font-weight: 700; }
+    .profile-fields textarea { display: block; width: 100%; min-height: 76px; margin-top: 6px; padding: 10px; border: 1px solid #dce5e0; border-radius: 10px; resize: vertical; color: var(--ink); font-size: 14px; font-weight: 400; background: #fff; }
+    .profile-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+    @media (max-width: 1100px) and (min-width: 681px) { .path-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 680px) { .profile-fields { grid-template-columns: 1fr; } }
+    .module-lessons { display: grid; padding: 8px 12px 12px; gap: 7px; }
+    .week-row.lesson-link { width: 100%; text-align: left; color: var(--ink); cursor: pointer; }
+    .week-row.lesson-link:hover, .week-row.lesson-link:focus-visible { border-color: #9bbcac; box-shadow: 0 0 0 3px rgba(47,110,86,.1); outline: none; }
+    .week-row.lesson-link .week-num { width: 45px; }
+    .week-row.lesson-link .week-action { flex: 0 0 auto; }
+    .lesson-heading h1 { font-size: clamp(27px,4vw,40px); }
+    .lesson-stepper { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 7px; padding: 6px; background: #e8eeeb; border-radius: 15px; }
+    .step-tab { border: 1px solid transparent; background: transparent; color: #53675e; border-radius: 11px; display: flex; align-items: center; justify-content: center; gap: 9px; min-width: 0; padding: 9px 6px; font-size: 13px; font-weight: 700; }
+    .step-tab:hover { background: rgba(255,255,255,.65); }
+    .step-tab[aria-selected="true"] { background: white; color: var(--green); border-color: #d2e5da; box-shadow: 0 2px 6px rgba(30,54,46,.05); }
+    .step-tab[aria-selected="true"] .step-dot { background: var(--green); color: white; }
+    .step-tab .step-dot { flex: 0 0 25px; width: 25px; height: 25px; font-size: 11px; }
+    .lesson-step-panel[hidden], .video-alternatives[hidden], .video-pending[hidden], .explainer-wrap[hidden] { display: none; }
+    .explainer-caption a { color: #d9f37a; text-decoration: underline; white-space: nowrap; }
+    .video-alternatives { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: -8px 0 22px; }
+    .video-alternatives > span { font-size: 12px; color: var(--muted); }
+    .video-alternatives button { padding: 6px 10px; border: 1px solid var(--line); background: white; color: var(--green); border-radius: 9px; font-size: 12px; font-weight: 650; }
+    .video-alternatives button[aria-pressed="true"] { background: var(--green-2); border-color: #b9d6c8; }
+    .video-pending { padding: 18px; border: 1px dashed #b9ccc1; color: #53675e; background: #f7faf8; border-radius: 14px; margin-bottom: 20px; }
+    .video-pending p, .apply-intro { margin-top: 6px; color: var(--muted); font-size: 14px; }
+    .lesson-text strong { display: block; color: var(--ink); margin-bottom: 3px; }
+    .lesson-actions { flex-wrap: wrap; }
+    .commit-box textarea { margin-bottom: 12px; }
+    .commit-box textarea:last-child { margin-bottom: 0; }
     .toast { position: fixed; bottom: 25px; left: 50%; transform: translate(-50%, 18px); background: #17372d; color: white; padding: 11px 16px; border-radius: 11px; font-size: 13px; opacity: 0; pointer-events: none; transition: all .2s; box-shadow: var(--shadow); z-index: 20; }
     .toast.show { opacity: 1; transform: translate(-50%, 0); }
     .disclaimer { max-width: 1120px; margin: 0 auto; padding: 0 clamp(22px, 5vw, 70px) 20px; font-size: 11px; color: #94a099; }
@@ -267,6 +330,16 @@
       .step-label { display: none; }
       .stepper { gap: 7px; }
       .step-line { flex-basis: 25px; }
+      .path-progress-panel { align-items: flex-start; flex-direction: column; }
+      .path-progress-panel > div { width: 100%; }
+      .module-group summary { padding: 13px; gap: 8px; }
+      .module-summary p { display: none; }
+      .module-count { font-size: 11px; }
+      .module-lessons { padding: 7px; }
+      .week-row.lesson-link { padding: 12px 9px; gap: 9px; }
+      .week-row.lesson-link .week-action { font-size: 10px; }
+      .explainer-caption { align-items: flex-start; flex-direction: column; }
+      .lesson-actions .button { flex: 1 1 auto; }
       .reflection-grid { grid-template-columns: 1fr; }
       .scratchpad-form { grid-template-columns: 1fr; }
       .scratchpad-form .wide { grid-column: auto; }
@@ -365,10 +438,10 @@
       <div class="sidebar-bottom">
         <div class="weekly-mini">
           <p class="eyebrow">This week</p>
-          <strong>Power flows to the clarifier</strong>
+          <strong id="sidebar-lesson-title">Power flows to whoever reduces uncertainty</strong>
           <p>Your next lesson is ready when you are.</p>
-          <div class="progress-line"><span></span></div>
-          <p>Module M1 · 1 of 10</p>
+          <div class="progress-line"><span id="sidebar-progress-bar" style="width:0%"></span></div>
+          <p id="sidebar-progress-text">0 of 95 lessons complete</p>
         </div>
         <button type="button" class="user" data-view="account" aria-label="Your account"><span class="avatar" aria-hidden="true">CW</span><span class="user-copy"><strong>Your workspace</strong><small>Personal coaching</small></span><span class="account-arrow" aria-hidden="true">›</span></button>
       </div>
@@ -383,13 +456,19 @@
             <div class="intro-panel"><p>Doing a great job is not enough to build a great career. Ignoring corporate politics means leaving your advancement to chance.</p></div>
             <div class="intro-panel solution"><p>Velli helps you make the human side of work work for you. Understand workplace dynamics, master the art of influence, and position yourself to get ahead.</p></div>
           </div>
-          <div class="section-head"><div><h2>How would you like to begin?</h2><p>Both paths use the same practical playbook. Pick what feels useful today.</p></div></div>
+          <div class="section-head"><div><h2>How would you like to begin?</h2><p>Choose how you want to work with Velli today.</p></div></div>
           <div class="path-grid">
-            <button class="path-card" data-go="path">
+            <button class="path-card" id="full-path">
               <div class="card-top"><span class="icon-tile tile-lime">✳</span><span class="round-arrow">+</span></div>
-              <h3>Build the skill, week by week</h3>
-              <p>A short interactive lesson, one key learning, and a small action to try before we check in again.</p>
-              <div class="card-meta"><span class="tag green">M1 · 10 subsections</span><span class="tag">One short lesson / week</span></div>
+              <h3>Learn the full playbook</h3>
+              <p>Develop your skills systematically across all 12 modules, one lesson at a time.</p>
+              <div class="card-meta"><span class="tag green" id="home-path-count">12 modules · 95 lessons</span><span class="tag">One short lesson / week</span></div>
+            </button>
+            <button class="path-card" data-go="focus">
+              <div class="card-top"><span class="icon-tile tile-blue">◈</span><span class="round-arrow">+</span></div>
+              <h3>Customize your learning path</h3>
+              <p>Take a short quiz and focus your lessons on the skills you want to develop.</p>
+              <div class="card-meta"><span class="tag green">Personalized path</span><span class="tag">2-minute quiz</span></div>
             </button>
             <button class="path-card" data-go="situation">
               <div class="card-top"><span class="icon-tile tile-lavender">◌</span><span class="round-arrow">+</span></div>
@@ -398,78 +477,90 @@
               <div class="card-meta"><span class="tag green">On demand</span><span class="tag">Private conversation</span></div>
             </button>
           </div>
-          <div class="section-head"><div><h2>A good place to start</h2><p>Your first lesson introduces a simple habit for consequential moments.</p></div><button class="text-btn" data-go="path">See full path</button></div>
+          <div class="section-head"><div><h2>A good place to start</h2><p>Continue where you are in the learning path.</p></div><button class="text-btn" data-go="path">See full path</button></div>
           <div class="below-grid">
-            <div class="panel current-panel"><div class="lesson-art">⚖️</div><div class="current-copy"><p class="eyebrow">Module M1 · Section F1.1</p><h3>Power flows to whoever reduces uncertainty</h3><p>See how making the future clearer can build influence, whatever your rank.</p></div><button class="button small" data-go="lesson">Start lesson</button></div>
+            <div class="panel current-panel"><div class="lesson-art">⚖️</div><div class="current-copy"><p class="eyebrow" id="home-lesson-meta">Module M1 · Section F1.1</p><h3 id="home-lesson-title">Power flows to whoever reduces uncertainty</h3><p id="home-lesson-description">See how making the future clearer can build influence, whatever your rank.</p></div><button class="button small" data-go="lesson">Start lesson</button></div>
             <div class="panel streak-panel"><p class="eyebrow">A steady rhythm</p><h3>One useful move at a time.</h3><p>No streaks to maintain. Just small experiments that help you learn what works.</p><div class="mini-days"><span class="done">✓</span><span>2</span><span>3</span><span>4</span><span>5</span></div></div>
           </div>
         </section>
 
-        <section class="view" id="view-path">
+        <section class="view" id="view-focus">
           <div class="flow-wrap">
             <button class="back-btn" data-go="home">Back to today</button>
-            <div class="flow-title"><p class="eyebrow">The Operator’s Primer · Module M1</p><h1>The Nature of Power</h1><p>Ten exact subsections from the Primer. Each becomes a short lesson, one practical experiment, and a check-in after you’ve had time to try it.</p></div>
-            <div class="panel" style="background:#eaf3ee;border-color:#dce9e2;display:flex;justify-content:space-between;align-items:center;gap:12px"><div><p class="eyebrow">Current subsection · F1.1</p><h3 style="margin-top:5px">Power flows to whoever reduces uncertainty</h3><p style="color:#66786f;font-size:12px;margin-top:5px">Making the future clearer can build influence, whatever your rank.</p></div><button class="button" data-go="lesson">Start section · 5 min</button></div>
-            <div class="section-head"><div><h2>Module M1 subsections</h2><p>Shown in the Primer’s original order. F1.1 is interactive in this prototype.</p></div></div>
-            <div class="path-weeks">
-              <div class="week-row current" data-go="lesson" role="button" tabindex="0" aria-label="Start week 1 lesson: Power flows to whoever reduces uncertainty"><span class="week-num">F1.1</span><div class="week-copy"><strong>Power flows to whoever reduces uncertainty</strong><p>How making the future more predictable can create influence.</p></div><span class="week-action">Start this week</span></div>
-              <div class="week-row"><span class="week-num">F1.2</span><div class="week-copy"><strong>There are two structures; the shadow one moves the money</strong><p>Formal roles and informal alignment both shape outcomes.</p></div><span class="tag">Coming up</span></div>
-              <div class="week-row"><span class="week-num">F1.3</span><div class="week-copy"><strong>Rank is the worst map; network position is the real one</strong><p>Notice who connects, blocks, funds, and implements decisions.</p></div><span class="tag">Coming up</span></div>
-              <div class="week-row"><span class="week-num">F1.4</span><div class="week-copy"><strong>Nothing is decided in the room</strong><p>Understand the conversations that shape a meeting beforehand.</p></div><span class="tag">Coming up</span></div>
-              <div class="week-row"><span class="week-num">F1.5</span><div class="week-copy"><strong>Not all power is equal; only one kind travels</strong><p>Compare positional authority with durable trust and respect.</p></div><span class="tag">Coming up</span></div>
-              <div class="week-row"><span class="week-num">F1.6</span><div class="week-copy"><strong>Feared vs. loved: the real question is maintenance cost</strong><p>Consider the cost of relying on fear versus reliability.</p></div><span class="tag">Coming up</span></div>
-              <div class="week-row"><span class="week-num">F1.7</span><div class="week-copy"><strong>Fortune favours the prepared, not the lucky</strong><p>Build relationships and a legible record before disruption.</p></div><span class="tag">Coming up</span></div>
-              <div class="week-row"><span class="week-num">F1.8</span><div class="week-copy"><strong>Read the asymmetry before you appeal to fairness</strong><p>Assess each party’s alternatives and leverage before choosing a frame.</p></div><span class="tag">Coming up</span></div>
-              <div class="week-row"><span class="week-num">F1.9</span><div class="week-copy"><strong>Win before you fight</strong><p>Use preparation, timing, and information to reduce unnecessary conflict.</p></div><span class="tag">Coming up</span></div>
-              <div class="week-row"><span class="week-num">F1.10</span><div class="week-copy"><strong>Dominance buys today; prestige buys the decade</strong><p>Build influence through competence people choose to trust.</p></div><span class="tag">Coming up</span></div>
+            <div class="flow-title"><h1>What do you want to work on?</h1><p>Choose the skills you want to focus on now. You can revisit the others whenever you like.</p></div>
+            <form id="focus-form">
+              <div class="focus-questions" id="focus-questions"></div>
+              <p class="form-status" id="focus-status" role="status" aria-live="polite"></p>
+              <div class="profile-actions"><button class="button" type="submit">Create my learning path</button><button class="button secondary" data-go="path" type="button">Back to learning path</button></div>
+            </form>
+          </div>
+        </section>
+
+        <section class="view" id="view-path">
+          <div class="flow-wrap path-wrap">
+            <button class="back-btn" data-go="home">Back to today</button>
+            <div class="flow-title"><p class="eyebrow">The Operator’s Primer</p><h1>Your learning path</h1><p>Build the skill chapter by chapter. Each lesson includes an explanation, a reflection and a practical action to try at work.</p></div>
+            <div class="panel path-progress-panel">
+              <div><p class="eyebrow" id="path-progress-label">Your progress</p><h3 id="path-next-title"></h3><p id="path-next-description"></p><div class="progress-line"><span id="path-progress-bar"></span></div><p id="path-progress-count"></p></div>
+              <button class="button" data-go="lesson" id="path-resume">Start next lesson</button>
             </div>
+            <div class="section-head"><div><h2>Explore the modules</h2><p id="path-overview"></p></div><button class="text-btn" data-go="focus">Edit focus areas</button></div>
+            <div id="path-modules" class="path-modules"></div>
           </div>
         </section>
 
         <section class="view" id="view-lesson">
           <div class="flow-wrap">
             <button class="back-btn" data-go="path">Back to learning path</button>
-            <div class="flow-title"><p class="eyebrow">Module M1 · Section F1.1</p><h1>Power flows to whoever reduces uncertainty.</h1><p>In any group, the person who makes the future feel more predictable can gain influence, regardless of rank.</p></div>
-            <div class="explainer-wrap"><iframe id="lesson-video" title="Week 1 explainer: The Nature of Power" data-src="https://drive.google.com/file/d/1-JorXUXMnPnp4urFXdZ_g5ZSQe9ifoHm/preview?autoplay=1" allow="autoplay; encrypted-media; fullscreen" allowfullscreen loading="lazy"></iframe><div class="explainer-caption"><span>Week 1 explainer · The Nature of Power</span><a href="https://drive.google.com/file/d/1-JorXUXMnPnp4urFXdZ_g5ZSQe9ifoHm/view" target="_blank" rel="noopener">Open video in Drive ↗</a></div></div>
-            <div class="stepper"><span class="step-dot active">1</span><span class="step-label">Learn</span><span class="step-line"></span><span class="step-dot">2</span><span class="step-label">Choose a move</span><span class="step-line"></span><span class="step-dot">3</span><span class="step-label">Reflection</span><span class="step-line"></span><span class="step-dot">4</span><span class="step-label">Apply learning</span></div>
-            <div class="lesson-card" id="lesson-stage">
-              <p class="eyebrow">The key idea</p>
-              <div class="principle"><span class="quote-mark">“</span><p>Power accrues to those who reduce uncertainty for others.</p></div>
-              <div class="lesson-text"><p>When people cannot tell what will happen next, they feel risk before they can weigh an argument. Clarifying an ambiguous decision, connecting teams, or making a risk easier to see can make you valuable to the group, regardless of your title.</p><p><strong>Example:</strong> In the Primer’s illustrative integration case, two teams distrusted each other’s numbers. An analyst built one shared model that both sides could correct. The shared view made the next decisions easier to trust.</p><p><strong>Where this can break:</strong> If you become the only person who can create clarity, you may create dependency or resentment. False confidence also spends trust when reality disagrees.</p></div>
-              <div class="learning-prompt">
-                <h3>Quick check: two teams are stuck because each has different assumptions. Which move is most likely to build influence?</h3>
-                <div class="choice-list"><button class="choice" data-answer="wrong">Present your finished answer and ask them to approve it.</button><button class="choice" data-answer="right">Create a shared view of what’s uncertain and invite both teams to correct it.</button><button class="choice" data-answer="wrong">Ask a senior leader to pick a side before the facts are clear.</button></div>
-                <p class="feedback" id="lesson-feedback">That’s it. Shared clarity reduces uncertainty, and inviting corrections helps others trust the result.</p>
-              </div>
-              <div class="flow-actions"><span class="hint">The Operator’s Primer · M1 · F1.1</span><button class="button" id="lesson-continue">Continue</button></div>
+            <div class="flow-title lesson-heading"><p class="eyebrow" id="lesson-meta"></p><h1 id="lesson-title"></h1><p id="lesson-module-title"></p></div>
+            <div class="stepper lesson-stepper" role="tablist" aria-label="Lesson steps">
+              <button type="button" role="tab" class="step-tab" id="step-learn" data-step="learn" aria-controls="panel-learn" aria-selected="true"><span class="step-dot">1</span><span>Learn</span></button>
+              <button type="button" role="tab" class="step-tab" id="step-reflect" data-step="reflect" aria-controls="panel-reflect" aria-selected="false"><span class="step-dot">2</span><span>Reflect</span></button>
+              <button type="button" role="tab" class="step-tab" id="step-apply" data-step="apply" aria-controls="panel-apply" aria-selected="false"><span class="step-dot">3</span><span>Apply</span></button>
             </div>
+            <section id="panel-learn" class="lesson-step-panel" role="tabpanel" aria-labelledby="step-learn">
+              <div id="lesson-video-block">
+                <div class="explainer-wrap" id="explainer-wrap"><iframe id="lesson-video" title="Lesson video explanation" allow="autoplay; encrypted-media; fullscreen" allowfullscreen loading="lazy"></iframe><div class="explainer-caption"><span id="video-caption"></span><a id="video-link" target="_blank" rel="noopener noreferrer">Open video in Drive ↗</a></div></div>
+                <div id="video-alternatives" class="video-alternatives" hidden></div>
+                <div id="video-pending" class="video-pending" hidden><strong>Video explanation coming soon</strong><p>The written lesson is ready. You can continue through all three steps.</p></div>
+              </div>
+              <div class="lesson-card" id="lesson-stage">
+                <p class="eyebrow">The key idea</p>
+                <div class="principle"><span class="quote-mark">“</span><p id="lesson-principle"></p></div>
+                <div class="lesson-text"><p id="lesson-mechanism"></p><p><strong id="example-label">Example from the Primer</strong> <span id="lesson-example"></span></p><p><strong>Operating rule</strong> <span id="lesson-rule"></span></p><p><strong>Where this can break</strong> <span id="lesson-limits"></span></p></div>
+                <div class="flow-actions"><span class="hint" id="lesson-source"></span><button class="button" data-step="reflect">Continue to Reflect →</button></div>
+              </div>
+            </section>
+            <section id="panel-reflect" class="lesson-step-panel" role="tabpanel" aria-labelledby="step-reflect" hidden>
+              <div class="lesson-card"><p class="eyebrow">Reflect on a recent moment</p><h2>Where did this learning show up?</h2><div class="principle"><span class="quote-mark">“</span><p id="reflect-prompt"></p></div>
+                <div class="commit-box">
+                  <label for="reflect-situation">What happened?</label><textarea id="reflect-situation" placeholder="Describe the situation in your own words."></textarea>
+                  <label for="reflect-reaction">How did you react or manage it?</label><textarea id="reflect-reaction" placeholder="What did you say or do? What did you avoid doing?"></textarea>
+                  <label for="reflect-review">What worked, what felt difficult, and what would you try differently?</label><textarea id="reflect-review" placeholder="Capture what you noticed about your response."></textarea>
+                </div>
+                <div class="flow-actions lesson-actions"><button class="button secondary" data-step="learn">← Back to Learn</button><button class="button light" id="export-reflection">Add Reflect widget to Journal</button><button class="button" data-step="apply">Continue to Apply →</button></div>
+              </div>
+            </section>
+            <section id="panel-apply" class="lesson-step-panel" role="tabpanel" aria-labelledby="step-apply" hidden>
+              <div class="lesson-card"><p class="eyebrow">Your practical experiment</p><h2>Apply learning this week.</h2><p class="apply-intro">Choose one manageable action informed by what you noticed. Adapt the suggested experiment to your situation.</p><div class="principle"><span class="quote-mark">“</span><p id="apply-principle"></p></div>
+                <div class="commit-box"><label for="action">What will you try?</label><textarea id="action"></textarea><label for="when">When will you do it?</label><input id="when" placeholder="Before my next relevant conversation or meeting" /><label for="success">What would you like to learn from it?</label><textarea id="success"></textarea></div>
+                <div class="flow-actions lesson-actions"><button class="button secondary" data-step="reflect">← Back to Reflect</button><button class="button light" id="export-apply">Add Apply widget to Journal</button><button class="button" id="finish-lesson">Finish lesson</button></div>
+              </div>
+            </section>
           </div>
         </section>
 
-        <section class="view" id="view-reflection">
+        <section class="view" id="view-workplace-context">
           <div class="flow-wrap">
-            <button class="back-btn" data-go="lesson">Back to lesson</button>
-            <div class="flow-title"><p class="eyebrow">Step 3 · Reflect on a recent moment</p><h1>Where did this learning show up?</h1><p>Think of a recent work situation connected to reducing uncertainty. Notice how you responded and what you might take from it.</p></div>
-            <div class="stepper"><span class="step-dot done">✓</span><span class="step-label">Learn</span><span class="step-line"></span><span class="step-dot done">✓</span><span class="step-label">Choose a move</span><span class="step-line"></span><span class="step-dot active">3</span><span class="step-label">Reflection</span><span class="step-line"></span><span class="step-dot">4</span><span class="step-label">Apply learning</span></div>
-            <div class="lesson-card"><p class="eyebrow">A reflection widget</p><div class="principle"><span class="quote-mark">“</span><p>Look back at one real moment before deciding what to do next.</p></div>
-              <div class="commit-box">
-                <label for="reflect-situation">What recent situation connects to this lesson?</label><textarea id="reflect-situation" placeholder="For example, a decision felt stuck because people had different assumptions…"></textarea>
-                <label for="reflect-reaction">How did you react or manage it?</label><textarea id="reflect-reaction" placeholder="What did you say or do? What did you avoid doing?"></textarea>
-                <label for="reflect-review">What worked, what felt difficult, and what would you try differently?</label><textarea id="reflect-review" placeholder="Capture what you noticed about your response…"></textarea>
-              </div>
-              <div class="flow-actions"><button class="button secondary" id="export-reflection">Add Reflect widget to Journal</button><button class="button" id="reflection-continue">Continue to apply learning</button></div>
-            </div>
-          </div>
-        </section>
-
-        <section class="view" id="view-apply">
-          <div class="flow-wrap">
-            <button class="back-btn" data-go="reflection">Back to reflection</button>
-            <div class="flow-title"><p class="eyebrow">Step 4 · Your experiment · Week 1</p><h1>Apply learning this week.</h1><p>Choose one small, low-risk action informed by what you noticed. You can revisit it in your Journal.</p></div>
-            <div class="stepper"><span class="step-dot done">✓</span><span class="step-label">Learn</span><span class="step-line"></span><span class="step-dot done">✓</span><span class="step-label">Choose a move</span><span class="step-line"></span><span class="step-dot done">✓</span><span class="step-label">Reflection</span><span class="step-line"></span><span class="step-dot active">4</span><span class="step-label">Apply learning</span></div>
-            <div class="lesson-card"><p class="eyebrow">Your key learning</p><div class="principle"><span class="quote-mark">“</span><p>Map the decision, people, and constraints before you make your move.</p></div>
-              <div class="commit-box"><label for="action">What uncertainty could you help reduce this week?</label><input id="action" value="Ask two project partners what is still unclear, then capture shared assumptions in a doc they can correct." /><label for="when">When will you do it?</label><input id="when" value="Before my next project sync" /><label for="success">What would you like to learn from it?</label><textarea id="success">Which unknowns matter most, and who can help make them clearer?</textarea></div>
-              <div class="flow-actions"><button class="button secondary" id="export-apply">Add Apply widget to Journal</button><button class="button" data-go="home">Finish for this week</button></div>
+            <button class="back-btn" data-go="home">Back to today</button>
+            <div class="flow-title"><h1>Help Velli understand your workplace.</h1><p>A little context helps Velli tailor its coaching to you. Every question is optional.</p></div>
+            <div class="panel">
+              <p class="form-notice">Use general descriptions and role labels. Leave out company names, people's names, email addresses and confidential details. If you save context, it will be used in your AI coaching requests.</p>
+              <form id="onboarding-context-form">
+                <div class="profile-fields" id="onboarding-context-fields"></div>
+                <p class="form-status" id="onboarding-context-status" role="status" aria-live="polite"></p>
+                <div class="profile-actions"><button class="button" type="submit">Save and start coaching</button><button class="button secondary" type="button" id="skip-context">Skip for now</button></div>
+              </form>
             </div>
           </div>
         </section>
@@ -481,7 +572,7 @@
               <div class="chat-header"><div class="coach-avatar"><img src="./assets/machiavelli-prince.png" alt="Velli, the coach" /></div><div><strong>Velli · Your AI career coach</strong><small>AI coaching · Searchable reference library</small></div><button class="button light small chat-new" id="new-chat" type="button">New chat</button><button class="drawer-close" id="velli-close" type="button" aria-label="Close Velli chat" hidden>×</button></div>
               <div class="chat-body" id="chat-body"><div class="msg"><div class="coach-avatar" style="width:27px;height:27px;border-radius:9px"><img src="./assets/machiavelli-prince.png" alt="" /></div><div class="bubble">Hi, I’m Velli. What’s the work situation on your mind? Share as much or as little context as you’d like. We can start with the outcome you’re hoping for.</div></div></div>
               <div class="quick-prompts" id="quick-prompts"><button class="prompt-chip" data-prompt="I want to get my work recognized.">Getting my work recognized</button><button class="prompt-chip" data-prompt="I need to prepare for a difficult conversation with my manager.">A difficult conversation</button><button class="prompt-chip" data-prompt="I am trying to understand who decides on this project.">A decision feels unclear</button></div>
-              <p class="chat-privacy" id="chat-privacy">Your messages, recent chat context, and selected reference passages are sent to Groq for AI replies. Supabase searches the reference library. Saved journal entries are not included. This chat clears when you sign out or reload.</p><p class="chat-status" id="chat-status" role="status" aria-live="polite"></p>
+              <p class="chat-privacy" id="chat-privacy">Your messages, recent chat context, optional saved workplace profile and selected reference passages are sent to Groq for AI replies. Supabase searches the reference library. This chat clears when you sign out or reload.</p><p class="chat-status" id="chat-status" role="status" aria-live="polite"></p>
               <div class="chat-input"><textarea id="chat-message" rows="1" maxlength="2000" aria-label="Message Velli" aria-describedby="chat-privacy chat-status" placeholder="Describe what’s happening…"></textarea><button class="button small" id="send-message" aria-label="Send message">Send</button></div>
             </div></div>
             <aside class="chat-side"><div class="side-note"><p class="eyebrow">How we’ll work</p><h3>Understand first. Act second.</h3><ul><li>Clarify what outcome matters to you</li><li>Map people, incentives, and constraints</li><li>Explore a few constructive options</li><li>Leave with one next step</li></ul></div><div class="side-note"><h3>Your space stays yours</h3><p>Chat history stays in this page until you sign out, reload, or start a new chat. Use general descriptions instead of confidential company information or colleagues’ identifying details.</p></div></aside>
@@ -504,6 +595,15 @@
               <p class="account-signout-note">Signing out clears the live Velli chat on this device. Saved journal entries stay with your account.</p>
               <p id="account-status" role="status" aria-live="polite"></p>
             </div>
+            <div class="panel profile-panel">
+              <h3>Your workplace context</h3>
+              <p class="form-notice">Optional, anonymous descriptions used to tailor your Velli coaching. You can edit or clear these whenever you like.</p>
+              <form id="account-context-form">
+                <div class="profile-fields" id="account-context-fields"></div>
+                <p class="form-status" id="account-context-status" role="status" aria-live="polite"></p>
+                <div class="profile-actions"><button class="button" type="submit">Save workplace context</button><button class="button secondary" type="button" id="clear-context">Clear context</button></div>
+              </form>
+            </div>
           </div>
         </section>
 
@@ -524,7 +624,7 @@
     const views = [...document.querySelectorAll('.view')];
     const navButtons = [...document.querySelectorAll('[data-view]')];
     const crumb = document.getElementById('breadcrumb');
-    const labels = {home:'Your coaching space',path:'Module M1 · The Nature of Power',lesson:'M1 · F1.1 Power flows to whoever reduces uncertainty',reflection:'M1 · F1.1 Reflection',apply:'Apply learning this week',situation:'Velli · Situation coaching',journal:'Your journal',account:'Your account'};
+    const labels = {home:'Your coaching space',path:'Learning path',focus:'Customize your learning path',lesson:'Lesson',situation:'Velli · Situation coaching','workplace-context':'Workplace context',journal:'Your journal',account:'Your account'};
     const app = document.querySelector('.app');
     const drawer = document.getElementById('velli-drawer');
     const chatToggle = document.getElementById('velli-toggle');
@@ -565,40 +665,23 @@
       if (name === 'situation' || window.matchMedia('(max-width: 1099px)').matches) setChatDrawer(false);
       views.forEach(v => v.classList.toggle('active', v.id === `view-${name}`));
       navButtons.forEach(b => b.dataset.view === name ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
-      navButtons.forEach(b => b.classList.toggle('active', b.dataset.view === name || (['lesson','reflection','apply'].includes(name) && b.dataset.view === 'path')));
-      crumb.textContent = labels[name] || 'Your coaching space';
-      const lessonVideo = document.getElementById('lesson-video');
-      if (lessonVideo) {
-        if (name === 'lesson') lessonVideo.src = lessonVideo.dataset.src;
-        else lessonVideo.src = '';
-      }
+      navButtons.forEach(b => b.classList.toggle('active', b.dataset.view === name || (['lesson','focus'].includes(name) && b.dataset.view === 'path') || (name === 'workplace-context' && b.dataset.view === 'situation')));
+      crumb.textContent = name === 'lesson' ? window.MachiavelliLearning?.breadcrumb() || labels.lesson : labels[name] || labels.home;
+      window.MachiavelliLearning?.onViewChange(name);
       if (name === 'situation') chatBody.scrollTop = chatBody.scrollHeight;
       window.scrollTo({top:0,behavior:'smooth'});
     }
     document.addEventListener('click', e => {
       const goto = e.target.closest('[data-go]');
-      if (goto) showView(goto.dataset.go);
-      const nav = e.target.closest('[data-view]');
-      if (nav) showView(nav.dataset.view);
-    });
-    document.addEventListener('keydown', e => {
-      const currentWeek = e.target.closest('.week-row.current[role="button"]');
-      if (currentWeek && (e.key === 'Enter' || e.key === ' ')) {
-        e.preventDefault();
-        showView('lesson');
+      if (goto) {
+        if (goto.dataset.go === 'lesson') window.MachiavelliLearning.openNext();
+        else if (goto.dataset.go === 'situation') window.MachiavelliProfile.openSituation();
+        else showView(goto.dataset.go);
       }
+      const nav = e.target.closest('[data-view]');
+      if (nav?.dataset.view === 'situation') window.MachiavelliProfile.openSituation();
+      else if (nav) showView(nav.dataset.view);
     });
-    let answered = false;
-    document.querySelectorAll('.choice').forEach(btn => btn.addEventListener('click', () => {
-      document.querySelectorAll('.choice').forEach(c => c.classList.remove('correct','incorrect'));
-      if (btn.dataset.answer === 'right') { btn.classList.add('correct'); document.getElementById('lesson-feedback').classList.add('show'); answered=true; }
-      else { btn.classList.add('incorrect'); document.getElementById('lesson-feedback').textContent = 'A finished answer can feel like a verdict. Start by making the uncertainty visible and let the people involved correct the shared picture.'; document.getElementById('lesson-feedback').classList.add('show'); }
-    }));
-    document.getElementById('lesson-continue').addEventListener('click', () => {
-      if (!answered) { toast('Choose an answer to continue.'); return; }
-      showView('reflection');
-    });
-    document.getElementById('reflection-continue').addEventListener('click', () => showView('apply'));
 
     const JOURNAL_KEY = 'machiaJournalWidgets';
     function getWidgets() {
@@ -645,11 +728,11 @@
     document.getElementById('export-reflection').addEventListener('click', () => {
       const fields = [['Recent situation',document.getElementById('reflect-situation').value],['How I responded',document.getElementById('reflect-reaction').value],['What I noticed / would try differently',document.getElementById('reflect-review').value]];
       if (!fields[0][1].trim() || !fields[1][1].trim()) { toast('Add the situation and how you responded before exporting.'); return; }
-      addWidget('Reflect','M1 · F1.1 reflection',fields);
+      addWidget('Reflect',window.MachiavelliLearning.widgetTitle('Reflect'),fields);
     });
     document.getElementById('export-apply').addEventListener('click', () => {
       const fields = [['Action this week',document.getElementById('action').value],['When',document.getElementById('when').value],['What I want to learn',document.getElementById('success').value]];
-      addWidget('Apply','M1 · F1.1 apply learning',fields);
+      addWidget('Apply',window.MachiavelliLearning.widgetTitle('Apply'),fields);
     });
     document.getElementById('create-widget').addEventListener('click', () => {
       const title = document.getElementById('widget-title').value.trim();
@@ -663,8 +746,11 @@
     let toastTimer;
     function toast(message){const el=document.getElementById('toast');el.textContent=message;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2600);}
   </script>
+<script src="./curriculum.js"></script>
+<script src="./learning.js"></script>
 <script src="./supabase/config.js"></script>
 <script src="./auth.js"></script>
+<script type="module" src="./profile.js"></script>
 <script type="module" src="./chat.js"></script>
 </body>
 </html>
