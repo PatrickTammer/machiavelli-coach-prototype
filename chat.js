@@ -80,7 +80,7 @@ async function sendMessage(value) {
       const response = await fetch('/api/chat', {
         method: 'POST', signal: AbortSignal.any([controller.signal, AbortSignal.timeout(50000)]),
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.accessToken}` },
-        body: JSON.stringify({ messages: [...context, { role: 'user', content: text }] })
+        body: JSON.stringify({ messages: [...context, { role: 'user', content: text }], useWorkplaceContext: true })
       });
       const result = await readChatReply(response, reply => {
         if (revision !== requestRevision) return;

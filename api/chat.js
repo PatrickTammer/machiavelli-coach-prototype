@@ -1,6 +1,7 @@
 import { coachingResponseFormat, renderCoachingResponse } from '../lib/coaching-response.js';
 import { COACHING_PROMPT } from '../lib/coaching-prompt-v2.js';
 import { retrieveKnowledge, knowledgeContext } from '../lib/knowledge-v2.js';
+import { workplaceContextMessage } from '../lib/workplace-context.js';
 
 const PUBLIC_SUPABASE_URL = 'https://xejtafyxfplzunuqolvz.supabase.co';
 const PUBLIC_SUPABASE_KEY = 'sb_publishable_2YTRK9fux_7_rG8k32x-zw_QK_3dP8l';
@@ -46,7 +47,7 @@ async function readMessages(request) {
     }
     text += decoder.decode();
   } finally { reader.releaseLock(); }
-  const { messages } = JSON.parse(text);
+  const { messages, useWorkplaceContext } = JSON.parse(text);
   if (!Array.isArray(messages) || !messages.length || messages.length > 11 || messages.length % 2 !== 1) {
     throw new Error('Invalid conversation');
   }
@@ -61,7 +62,7 @@ async function readMessages(request) {
     return { role, content: message.content.trim() };
   });
   if (length > 8000) throw new Error('Conversation exceeds context limit');
-  return clean;
+  return { messages: clean, useWorkplaceContext: useWorkplaceContext === true };
 }
 
 export function createChatHandler({ fetchImpl = fetch, env = process.env } = {}) {
@@ -71,8 +72,8 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
     if (origin && origin !== new URL(request.url).origin) return failure(403, 'Send messages from the beta app.');
     const token = request.headers.get('authorization');
     if (!token?.match(/^Bearer [^\s]+$/i) || token.length > 8192) return failure(401, 'Please sign in to chat with Velli.');
-    let messages;
-    try { messages = await readMessages(request); }
+    let messages, useWorkplaceContext;
+    try { ({ messages, useWorkplaceContext } = await readMessages(request)); }
     catch (error) { return failure(error.status || 400, error.status ? error.message : 'Please send a shorter message or start a new chat.'); }
     if (!env.GROQ_API_KEY) return failure(503, 'Velli is being set up. Please try again soon.');
 
@@ -97,6 +98,19 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
         return checkedReply({ text: 'I could not find a supporting passage for that question in the reference library. Try describing a workplace situation and the outcome you want, or ask about a specific Primer principle. I will look for relevant evidence before suggesting a next step.',
           citations: [], evidenceStatus: 'no_support' });
       }
+      let privateContext = null;
+      if (useWorkplaceContext) {
+        try {
+          // The verified user's token and row-level security scope this retrieval.
+          const profile = await fetchImpl(`${url}/rest/v1/workplace_profiles?select=workplace_context&user_id=eq.${encodeURIComponent(user.id)}&limit=1`, { headers, signal });
+          if (profile.ok) {
+            const rows = await profile.json();
+            if (Array.isArray(rows)) privateContext = workplaceContextMessage(rows[0]?.workplace_context);
+          }
+        } catch {
+          // Coaching remains available if an optional context document cannot be retrieved.
+        }
+      }
       // Durable, atomic quotas use this user's verified JWT, never a service-role key.
       const quota = await fetchImpl(`${url}/rest/v1/rpc/reserve_chat_request`, {
         method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: '{}', signal
@@ -114,7 +128,7 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
         method: 'POST', signal,
         headers: { Authorization: `Bearer ${env.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: MODEL, messages: [{ role: 'system', content: COACHING_PROMPT },
-          { role: 'system', content: knowledgeContext(sources) }, ...messages],
+          { role: 'system', content: knowledgeContext(sources) }, ...(privateContext ? [privateContext] : []), ...messages],
           max_completion_tokens: 1800, reasoning_effort: 'low', include_reasoning: false,
           response_format: coachingResponseFormat(sources), stream: false })
       });
