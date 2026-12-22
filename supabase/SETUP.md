@@ -33,11 +33,15 @@ not included in AI requests.
 
 ## 6. Enable optional workplace context
 
-Run [workplace-profiles.sql](./workplace-profiles.sql) in the Supabase SQL Editor. The
+Run [workplace-profiles.sql](./workplace-profiles.sql), then
+[workplace-profile-revision.sql](./workplace-profile-revision.sql) in the Supabase SQL Editor.
+For an existing beta, the revision migration applies independently and preserves
+existing profile content. The
 account-specific JSON document stores only the workplace description the user
 chooses to save and whether they have seen the optional intake. Row-level
 security limits reading, saving, and deleting the document to its owner.
 The chat API retrieves the document with the user's verified bearer token and
 includes its allowed fields as background when calling Groq. It is kept out of
 the shared reference library and its citations. Users can edit or clear the
-document from their account.
+document from their account. Profile writes check the saved revision to prevent
+overlapping sessions from silently replacing a newer saved profile.
