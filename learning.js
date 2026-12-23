@@ -214,7 +214,8 @@
 
   function renderLesson() {
     const lesson = activeLesson;
-    const available = focusedLessons();
+    const focused = focusedLessons();
+    const available = focused.includes(lesson) ? focused : lessons;
     setText('lesson-meta', `Module ${lesson.module} · Section ${lesson.code} · Lesson ${available.indexOf(lesson) + 1} of ${available.length}`);
     setText('lesson-title', lesson.title);
     setText('lesson-module-title', byModule.get(lesson.module).title);
@@ -247,9 +248,9 @@
     if (activeView === 'lesson') window.scrollTo({top: 0, behavior: 'smooth'});
   }
 
-  function openLesson(code) {
+  function openLesson(code, allowOutsideFocus = false) {
     const lesson = byCode.get(code);
-    if (!lesson || (focusModules && !focusModules.has(lesson.module))) return;
+    if (!lesson || (!allowOutsideFocus && focusModules && !focusModules.has(lesson.module))) return;
     captureDraft();
     activeLesson = lesson;
     activeVideo = 0;
@@ -363,6 +364,11 @@
 
   window.MachiavelliLearning = Object.freeze({
     openNext: () => openLesson(nextLesson().code),
+    openReference(code) {
+      if (code === 'path') { showView('path'); return; }
+      const lesson = byCode.get(code) || lessons.find(item => item.module === code);
+      if (lesson) openLesson(lesson.code, true);
+    },
     onViewChange,
     breadcrumb: () => `${activeLesson.module} · ${activeLesson.code} · ${activeLesson.title}`,
     widgetTitle: type => `${activeLesson.module} · ${activeLesson.code} ${type === 'Reflect' ? 'reflection' : 'apply learning'}`

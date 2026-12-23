@@ -5,7 +5,7 @@ export async function readChatReply(response, onDelta) {
   }
   if (!response.body) throw new Error('The reply could not load. Please try again.');
   const reader = response.body.getReader(), decoder = new TextDecoder();
-  let buffer = '', reply = '', completed = false, truncated = false, sources = [], citations = [];
+  let buffer = '', reply = '', completed = false, truncated = false, sources = [], citations = [], learningLinks = [];
   function consume(line) {
     if (!line.trim()) return;
     const event = JSON.parse(line);
@@ -18,6 +18,7 @@ export async function readChatReply(response, onDelta) {
     if (event.type === 'done') {
       completed = true; truncated = event.truncated === true;
       if (typeof event.text === 'string' && event.text !== reply) { reply = event.text; onDelta(reply); }
+      if (Array.isArray(event.learningLinks)) learningLinks = event.learningLinks.filter(code => typeof code === 'string').slice(0, 12);
       if (Array.isArray(event.citations)) citations = event.citations.filter(value => Number.isInteger(value) && sources.some(source => source.number === value));
     }
   }
@@ -34,7 +35,7 @@ export async function readChatReply(response, onDelta) {
     }
     if (buffer.trim()) consume(buffer);
     if (!completed || !reply.trim()) throw new Error('The reply was interrupted. Please resend your message.');
-    return { reply, truncated, sources, citations };
+    return { reply, truncated, sources, citations, learningLinks };
   } finally {
     await reader.cancel().catch(() => {});
     reader.releaseLock();
