@@ -1,5 +1,6 @@
 import { parseBuffer } from 'music-metadata';
 import { webmDuration } from '../lib/webm-duration.js';
+import { mp4Duration } from '../lib/mp4-duration.js';
 import { supabaseConnection, quotaReservationBody, quotaSecretConfigured } from '../lib/supabase-api.js';
 import { audioFormat, MAX_RECORDING_MS, MAX_VOICE_BYTES } from '../lib/voice-formats.js';
 
@@ -95,11 +96,15 @@ async function validateAudio(audio, format) {
   const details = metadata.format;
   const webm = format.extension === 'webm' ? webmDuration(bytes, details.trackInfo || []) : null;
   if (format.extension === 'webm' && webm === null) return 415;
-  const durations = [wave.duration, webm, details.duration, details.containerDuration, ...(details.trackInfo || []).map(track => track.duration)]
+  const isMp4 = ['mp4', 'm4a'].includes(format.extension);
+  const mp4 = isMp4 ? mp4Duration(bytes) : null;
+  if (isMp4 && !mp4) return 415;
+  const durations = [wave.duration, webm, mp4?.encoded, mp4?.timeline, details.duration, details.containerDuration, ...(details.trackInfo || []).map(track => track.duration)]
     .filter(value => Number.isFinite(value) && value > 0);
   if (!details.hasAudio || details.hasVideo || !durations.length) return 415;
   // Allow half a second for MediaRecorder encoder padding and timer jitter.
   if (Math.max(...durations) > MAX_RECORDING_MS / 1000 + 0.5) return 413;
+  if (mp4 && !mp4.consistent) return 415;
   if (webm !== null && Number.isFinite(details.containerDuration) && Math.abs(webm - details.containerDuration) > 0.5) return 415;
   return 200;
 }

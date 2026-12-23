@@ -1,6 +1,6 @@
 import { coachingResponseFormat, renderCoachingResponse } from '../lib/coaching-response.js';
 import { COACHING_PROMPT } from '../lib/coaching-prompt-v2.js';
-import { retrieveKnowledge, knowledgeContext, primerOverview } from '../lib/knowledge-v2.js';
+import { retrieveKnowledge, knowledgeContext, primerOverview, learningLinks } from '../lib/knowledge-v2.js';
 import { workplaceContextMessage } from '../lib/workplace-context.js';
 import { supabaseConnection, quotaReservationBody, quotaSecretConfigured } from '../lib/supabase-api.js';
 import { MAX_USER_MESSAGE_CHARS, MAX_ASSISTANT_MESSAGE_CHARS, MAX_CONTEXT_CHARS, MAX_COMPLETED_TURNS } from '../lib/chat-context.js';
@@ -22,7 +22,7 @@ function dailyRetryAfter() {
 }
 
 function checkedReply(result, sources = []) {
-  const events = [{ type: 'sources', sources: sources.filter(source => result.citations.includes(source.number)) },
+  const events = [{ type: 'sources', sources: sources.filter(source => result.citations.includes(source.number)).map(({pageBlocks, ...source}) => source) },
     { type: 'delta', text: result.text }, { type: 'done', ...result, truncated: false }];
   return new Response(events.map(event => JSON.stringify(event)).join('\n') + '\n', {
     headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8',
@@ -154,7 +154,7 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
       if (choice?.finish_reason !== 'stop') throw new Error('Incomplete response');
       const result = renderCoachingResponse(choice.message?.content, sources, messages, { overview, knowledgeUnavailable });
       // No unvalidated draft, JSON, or model-generated citation reaches the browser.
-      return checkedReply(result, sources);
+      return checkedReply({ ...result, learningLinks: learningLinks(result.citations, sources, overview, messages) }, sources);
     } catch {
       return failure(502, 'Velli could not finish checking the reply. Please try again.');
     } finally { aborter.abort(); }
