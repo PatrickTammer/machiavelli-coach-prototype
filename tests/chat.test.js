@@ -312,3 +312,33 @@ test('the browser and API retain more than five prior exchanges within a bounded
   assert.ok(trimmed.reduce((length, message) => length + message.content.length, next.content.length) <= MAX_CONTEXT_CHARS);
   assert.equal((await handle(request({ messages: [...longHistory, next] }))).status, 400);
 });
+
+test('external training summaries use normal routing without Primer outline attribution', async () => {
+  const {handle,calls} = mockProvider({knowledge:[],stream:completion({mode:'direct',answer:'I need the actual training material to summarize the course.'})});
+  for (const content of ['Summarize module 3 of my company’s leadership training course.', 'What is the curriculum for my company’s new compliance course?']) {
+    calls.length=0;
+    const result=await readChatReply(await handle(request({messages:[{role:'user',content}]})),()=>{});
+    assert.doesNotMatch(result.reply,/curriculum outline of the Operator/);
+    assert.equal(calls.some(call=>call.url.includes('search_reference_units')),true);
+    assert.doesNotMatch(JSON.parse(calls.at(-1).body).messages[1].content,/CURRICULUM_OUTLINE_JSON/);
+    assert.deepEqual(result.learningLinks,[]);
+  }
+});
+
+test('verified Primer citations and requested modules include corresponding learning path navigation', async () => {
+  const primer = {...defaultKnowledge[0],title:"The Operator's Primer",section:'F1.1'};
+  const {handle} = mockProvider({knowledge:[primer],stream:completion({mode:'direct',answer:'Consider who actually makes the decision.',evidence:['q1']})});
+  const cited=await readChatReply(await handle(request({messages:[{role:'user',content:'Explain F1.1.'}]})),()=>{});
+  assert.deepEqual(cited.learningLinks,['F1.1']);
+  assert.deepEqual(cited.citations,[1]);
+  assert.equal(Object.hasOwn(cited.sources[0],'pageBlocks'),false);
+  const other=mockProvider({knowledge:[{...primer,title:'Another source'}],stream:completion({evidence:['q1']})});
+  assert.deepEqual((await readChatReply(await other.handle(request({messages:[{role:'user',content:'Explain F1.1.'}]})),()=>{})).learningLinks,[]);
+  const uncited=mockProvider({knowledge:[primer],stream:completion({evidence:[]})});
+  assert.deepEqual((await readChatReply(await uncited.handle(request({messages:[{role:'user',content:'Explain F1.1.'}]})),()=>{})).learningLinks,[]);
+  const overview=mockProvider({knowledge:[],stream:completion({mode:'direct',answer:'The curriculum covers organizational influence.'})});
+  for (const [prompt,expected] of [['Summarize the Operator’s Primer.',['path']],['Summarize the Operator’s Primer module 3.',['M3']],['Summarize module 6 of the Primer.',['M6a','M6b']]]) {
+    const result=await readChatReply(await overview.handle(request({messages:[{role:'user',content:prompt}]})),()=>{});
+    assert.deepEqual(result.learningLinks,expected);
+  }
+});
