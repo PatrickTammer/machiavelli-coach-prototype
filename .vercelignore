@@ -1,0 +1,5 @@
+.rag/
+*.private.sql
+__pycache__/
+tests/
+ADVERSARIAL_QA_REVIEW.md

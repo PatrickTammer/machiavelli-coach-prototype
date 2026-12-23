@@ -1,0 +1,2 @@
+# Local import tooling only. Vercel does not install or run this Python package.
+PyMuPDF==1.26.7

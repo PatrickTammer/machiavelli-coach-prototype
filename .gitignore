@@ -1,0 +1,8 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.vercel/
+.rag/
+*.private.sql
+__pycache__/

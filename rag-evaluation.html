@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Velli retrieval evaluation</title>
+<style>*{box-sizing:border-box}body{font:16px system-ui;max-width:1000px;margin:40px auto;padding:20px;color:#183c32}button{font:inherit;padding:12px;background:#176b56;color:white;border:0;border-radius:8px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f7f5;padding:20px}button:disabled{opacity:.5}</style>
+<main id="evaluation-workspace"><h1>Velli retrieval evaluation</h1><p>Developer check of 30 fictional scenarios against the active private library. Uses your normal signed-in read permissions. No chat messages, journal entries, or Groq requests are used. Results measure retrieval, not the quality of generated advice.</p>
+<button id="run">Run retrieval checks</button> <a href="/">Back to Velli</a><p id="status" role="status">Sign in to run.</p><pre id="results"></pre></main>
+<script src="./supabase/config.js"></script><script src="./auth.js"></script><script type="module" src="./eval/browser.js"></script>
+</html>

@@ -1,0 +1,109 @@
+/* Velli's navy color palette. Geometry, typography and responsive rules come from index.html. */
+:root {
+  --ink: #182138;
+  --muted: #68758b;
+  --line: #e1e5ef;
+  --paper: #f5f6fa;
+  --green: #000080;
+  --green-2: #e7ebf8;
+  --lime: #d7e2fc;
+  --shadow: 0 18px 48px rgba(21, 32, 75, .07);
+  --navy-dark: #000064;
+  --navy-ink: #283b62;
+  --navy-muted: #52627d;
+  --navy-muted-light: #728098;
+  --navy-line: #dce3f0;
+  --navy-soft: #e7ebf8;
+  --navy-tint: #eff2fa;
+  --navy-pale: #f7f8fc;
+  --navy-accent: #98acd5;
+}
+
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline-color: var(--navy-accent); }
+.nav-label { color: #96a0b3; }
+.nav button, .intro-panel p { color: var(--navy-muted); }
+.nav button:hover, .button.secondary:hover, .user:hover, .user.active, .drawer-close:hover { background: var(--navy-pale); }
+.weekly-mini, .chat-body, .quick-prompts { background: var(--navy-pale); }
+.progress-line, .lesson-stepper { background: #e6eaf3; }
+.avatar, .velli-toggle .coach-avatar { background: #dbe4f7; color: var(--navy-ink); }
+.topbar, .privacy-pill { border-color: var(--navy-line); }
+.top-right, .back-btn, .subhead, .path-card p, .tag, .streak-panel p,
+.mini-days span, .step-label, .flow-actions .hint, .chat-header small,
+.chat-privacy, .chat-status, .chat-source-label, .side-note p, .side-note li,
+.map-row span:first-child, .reflection-item p, .journal-entry p, .journal-entry small,
+.widget-head time, .widget-remove, .empty-journal, .week-copy p, .path-progress-panel p:not(.eyebrow),
+.disclaimer { color: var(--navy-muted-light); }
+.privacy-pill { color: var(--navy-muted); }
+.path-card { box-shadow: 0 5px 18px rgba(21, 32, 75, .025); }
+.path-card:hover { border-color: #bac9e3; }
+.path-card.selected { box-shadow: 0 0 0 2px #b8c8e6; }
+.tile-lime { background: #e5ebfa; }
+.tag { background: var(--navy-tint); }
+.lesson-art, .journal-icon { background: var(--navy-soft); }
+.button:hover { background: var(--navy-dark); }
+.button.secondary, .commit-box input, .commit-box textarea, .chat-input textarea,
+.scratchpad-form input, .scratchpad-form select, .scratchpad-form textarea,
+.profile-fields textarea { border-color: var(--navy-line); }
+.button.light { background: var(--navy-tint); }
+.streak-panel, .path-progress-panel { background: var(--navy-soft); border-color: var(--navy-line); }
+.streak-panel::after { color: rgba(0, 0, 128, .08); }
+.streak-panel .eyebrow { color: var(--navy-muted); }
+.mini-days span.done { color: white; }
+.step-dot { background: var(--navy-soft); color: var(--navy-muted-light); }
+.step-line { background: var(--navy-line); }
+.explainer-wrap, .explainer-wrap iframe { background: #10182e; }
+.explainer-wrap { box-shadow: 0 8px 24px rgba(20, 30, 55, .12); }
+.explainer-caption { color: #e8edf8; }
+.explainer-caption a { color: #c6d5ff; }
+.lesson-card .principle, .commit-box, .map-card, .video-pending { background: var(--navy-tint); }
+.principle p, .lesson-text, .choice, .commit-box label, .scratchpad-form label,
+.profile-fields label, .bubble, .map-row span:last-child, .widget-content { color: var(--navy-ink); }
+.choice, .commit-box, .map-card, .map-row, .empty-journal, .video-pending { border-color: var(--navy-line); }
+.choice:hover { border-color: var(--navy-accent); background: var(--navy-pale); }
+.choice.correct { border-color: #7b91c2; background: var(--navy-soft); color: var(--green); }
+.bubble { background: var(--navy-soft); }
+.user-msg .bubble { background: var(--green); color: white; }
+.chat-sources, .chat-sources blockquote, .prompt-chip { border-color: var(--navy-line); }
+.chat-sources summary, .bubble strong { color: var(--green); }
+.user-msg .bubble strong { color: white; }
+.prompt-chip { color: var(--navy-muted); }
+.prompt-chip:hover { border-color: var(--navy-accent); background: var(--navy-tint); }
+.reflection-item .num { color: #a0abc1; }
+.widget-type.apply { color: var(--green); background: var(--navy-soft); }
+.week-row.current:hover, .week-row.current:focus-visible,
+.week-row.lesson-link:hover, .week-row.lesson-link:focus-visible {
+  border-color: var(--navy-accent);
+  box-shadow: 0 0 0 3px rgba(0, 0, 128, .1);
+}
+.week-num { color: var(--navy-muted); background: var(--navy-tint); }
+.week-row.current .week-num { color: white; }
+.week-row.done .week-num { color: var(--green); background: var(--navy-soft); }
+.module-group summary:focus-visible { outline-color: var(--navy-accent); }
+.module-group[open] summary { background: var(--navy-pale); }
+.module-group.inactive { background: #edf0f5; color: var(--navy-muted-light); }
+.module-group.inactive .module-code { background: #e0e6ef; color: var(--navy-muted-light); }
+.module-group.inactive .module-count { color: var(--navy-muted-light); }
+.focus-option:has(input:checked) { border-color: var(--navy-accent); background: var(--navy-tint); }
+.step-tab { color: var(--navy-muted); }
+.step-tab[aria-selected="true"] { border-color: var(--navy-line); box-shadow: 0 2px 6px rgba(21, 32, 75, .05); }
+.video-alternatives button[aria-pressed="true"] { border-color: var(--navy-accent); }
+.video-pending { color: var(--navy-muted); }
+.toast { background: var(--navy-ink); }
+.intro-panel.solution { background: var(--navy-soft); border-color: var(--navy-line); }
+.intro-panel.solution p { color: var(--navy-ink); }
+.velli-toggle { border-color: var(--navy-line); background: var(--navy-tint); }
+.velli-toggle:hover, .velli-toggle[aria-expanded="true"] { background: #dce5f8; border-color: var(--navy-accent); }
+.mobile-account { background: var(--navy-soft); }
+.mobile-account.active { box-shadow: 0 0 0 2px var(--navy-accent); }
+.chat-drawer { box-shadow: -8px 0 32px rgba(21, 32, 75, .12); }
+@media (min-width: 1100px) { .chat-drawer { box-shadow: none; } }
+
+/* Auth inserts its styles dynamically. Keep the original component styling and recolor its green accents. */
+html[data-design="navy"] #beta-auth-gate { background: rgba(245, 246, 250, .98); }
+html[data-design="navy"] .beta-auth-card { border-color: var(--line); box-shadow: 0 18px 48px rgba(21, 32, 75, .12); }
+html[data-design="navy"] .beta-mark { background: var(--green); color: var(--lime); }
+html[data-design="navy"] .beta-kicker { color: var(--green); }
+html[data-design="navy"] .beta-auth-card #beta-copy { color: var(--muted); }
+html[data-design="navy"] .beta-auth-card input, html[data-design="navy"] .beta-signout { border-color: var(--navy-line); }
+html[data-design="navy"] .beta-signout { color: var(--navy-muted); }
+html[data-design="navy"] #beta-status[style*="rgb(23, 107, 86)"] { color: var(--green) !important; }
