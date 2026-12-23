@@ -260,6 +260,18 @@
     showView('lesson');
   }
 
+  function openReference(code) {
+    if (code === 'path') { showView('path'); return; }
+    const lesson = byCode.get(code) || lessons.find(item => item.module === code);
+    if (lesson) openLesson(lesson.code, true);
+  }
+
+  function openLinkedReference() {
+    if (!accountId) return;
+    if (location.hash === '#learning-path') openReference('path');
+    else if (location.hash.startsWith('#learning-')) openReference(location.hash.slice('#learning-'.length));
+  }
+
   function onViewChange(view) {
     if (activeView === 'lesson' && view !== 'lesson') captureDraft();
     activeView = view;
@@ -348,7 +360,9 @@
     renderLesson();
     selectStep('learn');
     showView('home');
+    openLinkedReference();
   });
+  window.addEventListener('hashchange', openLinkedReference);
 
   for (const field of fields) $(field).addEventListener('input', captureDraft);
   window.addEventListener('storage', event => {
@@ -364,11 +378,7 @@
 
   window.MachiavelliLearning = Object.freeze({
     openNext: () => openLesson(nextLesson().code),
-    openReference(code) {
-      if (code === 'path') { showView('path'); return; }
-      const lesson = byCode.get(code) || lessons.find(item => item.module === code);
-      if (lesson) openLesson(lesson.code, true);
-    },
+    openReference,
     onViewChange,
     breadcrumb: () => `${activeLesson.module} · ${activeLesson.code} · ${activeLesson.title}`,
     widgetTitle: type => `${activeLesson.module} · ${activeLesson.code} ${type === 'Reflect' ? 'reflection' : 'apply learning'}`

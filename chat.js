@@ -1,3 +1,4 @@
+import { curriculumCodesFromText } from './lib/learning-link-codes.js';
 import { readChatReply } from './chat-stream.js';
 import { createVoiceInput } from './voice-input.js';
 import { chatContext, MAX_USER_MESSAGE_CHARS } from './lib/chat-context.js';
@@ -60,16 +61,18 @@ function resetChat(nextUserId = userId) {
   renderSavedChats(); syncControls();
 }
 
-function showLearningLinks(bubble, codes) {
+function showLearningLinks(bubble, codes, answer) {
   const curriculum = window.MACHIAVELLI_CURRICULUM;
   const links = document.createElement('div'); links.className = 'chat-learning-links';
-  for (const code of [...new Set(codes || [])]) {
+  const specific = (codes || []).filter(code => code !== 'path');
+  if (!specific.length && codes?.includes('path')) specific.push(...curriculumCodesFromText(answer || '', curriculum));
+  for (const code of [...new Set(specific.length ? specific : codes || [])]) {
     const lesson = curriculum.lessons.find(item => item.code === code);
     const module = curriculum.modules.find(item => item.code === code);
     if (code !== 'path' && !lesson && !module) continue;
     const link = document.createElement('a');
     link.href = code === 'path' ? '#learning-path' : `#learning-${code}`;
-    link.textContent = lesson ? `Open ${code} · ${lesson.title}` : module ? `Start ${code} · ${module.title}` : 'Open the Primer learning path';
+    link.textContent = lesson ? `Open ${code} · ${lesson.title}` : module ? `Open ${code} · ${module.title}` : 'Open the Primer learning path';
     link.addEventListener('click', event => { event.preventDefault(); window.MachiavelliLearning.openReference(code); });
     links.append(link);
   }
@@ -127,7 +130,7 @@ async function openSavedChat(chat) {
       message(turn.user_message, 'user');
       const reply = message(turn.assistant_message);
       showSources(reply.bubble, turn.sources || [], turn.citations || []);
-      showLearningLinks(reply.bubble, turn.learning_links || []);
+      showLearningLinks(reply.bubble, turn.learning_links || [], turn.assistant_message);
       history.push({role:'user',content:turn.user_message}, {role:'assistant',content:turn.assistant_message});
     }
     prompts.hidden = true; status.textContent = 'Saved chat opened.'; savedStatus.textContent = '';
@@ -241,7 +244,7 @@ async function sendMessage(value) {
       if (revision !== requestRevision) return;
       history.push({ role: 'user', content: text }, { role: 'assistant', content: result.reply });
       showSources(answer.bubble, result.sources, result.citations);
-      showLearningLinks(answer.bubble, result.learningLinks);
+      showLearningLinks(answer.bubble, result.learningLinks, result.reply);
       if (!conversationId) {
         conversationId = crypto.randomUUID();
         conversationTitle = Array.from(text.replace(/\s+/g, ' ')).slice(0, 100).join('');
