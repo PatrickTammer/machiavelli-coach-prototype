@@ -55,12 +55,13 @@ service-role key for this integration.
   recent context. Up to twelve completed exchanges accompany the next message.
 - The model uses medium reasoning effort. For personal coaching, it chooses
   discovery, exploration or advice based on the information available. Discovery
-  and exploration turn responses contain a focused question and, where useful,
-  a brief reflection. Straightforward factual questions and Primer summaries
-  use direct answers. Advice incorporates the conversation and workplace profile
+  turn responses contain only a focused question. Exploration may add a new
+  interpretation or insight. Replies avoid repeating or rephrasing the user’s
+  message. Straightforward factual questions and Primer summaries use direct answers. Advice incorporates the conversation and workplace profile
   once enough context is available, or states assumptions for immediate advice.
-- Chats remain in page memory, not Supabase or localStorage. New chat, sign-out,
-  account switch, or reload clears the transcript and aborts in-flight replies.
+- Completed chats are saved in account-owned Supabase conversations and can be
+  reopened or deleted. New chat, sign-out, account switch, or reload clears the
+  open transcript and aborts in-flight replies.
 - Journal notes are never automatically included. Only chat text and the
   retrieved reference passages go to Groq. See [RAG_SETUP.md](./RAG_SETUP.md) for
   the private resource import and citation workflow.

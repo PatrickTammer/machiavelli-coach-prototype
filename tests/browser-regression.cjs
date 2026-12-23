@@ -381,6 +381,23 @@ async function run() {
     await page.getByRole('button',{name:'Delete chat My second conversation'}).waitFor({state:'detached'});
     assert.equal(await page.evaluate(()=>qa.readChats().threads.some(row=>row.title==='My second conversation')),false);
     console.log('Saved chat list, retry, reopen, continuation, reload, account isolation, delete and lesson links: PASS');
+    await page.evaluate(() => {
+      const saved = qa.readChats();
+      saved.threads.push({id:'legacy-outline',user_id:'fixture-A',title:'Legacy chapter recommendation',updated_at:'2026-12-22T00:00:00Z'});
+      saved.turns.push({id:'legacy-turn',user_id:'fixture-A',conversation_id:'legacy-outline',user_message:'Which chapter covers stakeholders?',assistant_message:'Chapter 5: Influence & Communication',sources:[],citations:[],learning_links:['path']});
+      localStorage.setItem('fixture:chat-history',JSON.stringify(saved));
+    });
+    await page.locator('#refresh-chats').click();
+    await page.locator('.chat-history-open').filter({hasText:'Legacy chapter recommendation'}).click();
+    await page.getByRole('link',{name:'Open M5 · Influence & Communication'}).click();
+    await page.locator('#view-lesson.active').waitFor();
+    assert.match(await page.locator('#lesson-meta').innerText(), /Module M5 · Section F5\.1/i);
+    await page.goto(origin + '/#learning-M7b');
+    await page.reload();
+    await page.locator('#beta-auth-gate').waitFor({state:'hidden'});
+    await page.locator('#view-lesson.active').waitFor();
+    assert.match(await page.locator('#lesson-meta').innerText(), /Module M7b · Section F7b\.1/i);
+    console.log('Legacy chapter recommendation and direct chapter deep link: PASS');
     await page.goto(origin + '/rag-evaluation.html');
     await page.locator('#beta-auth-gate').waitFor({state:'hidden'});
     assert.equal(await page.evaluate(() => typeof window.MachiavelliAuth.getSession), 'function');

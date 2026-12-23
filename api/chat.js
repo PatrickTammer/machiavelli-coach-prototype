@@ -154,7 +154,7 @@ export function createChatHandler({ fetchImpl = fetch, env = process.env } = {})
       if (choice?.finish_reason !== 'stop') throw new Error('Incomplete response');
       const result = renderCoachingResponse(choice.message?.content, sources, messages, { overview, knowledgeUnavailable });
       // No unvalidated draft, JSON, or model-generated citation reaches the browser.
-      return checkedReply({ ...result, learningLinks: learningLinks(result.citations, sources, overview, messages) }, sources);
+      return checkedReply({ ...result, learningLinks: learningLinks(result.citations, sources, overview, messages, result.text) }, sources);
     } catch {
       return failure(502, 'Velli could not finish checking the reply. Please try again.');
     } finally { aborter.abort(); }
