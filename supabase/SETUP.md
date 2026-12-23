@@ -28,8 +28,9 @@ Share the Vercel preview URL. Testers create their own account from the sign-in 
 
 The coaching chat uses a server-side Groq integration. Follow [AI_SETUP.md](../AI_SETUP.md)
 to install the separate quota migration and add the private provider key to Vercel.
-Chat text is sent to Groq for replies, not saved in Supabase. Journal widgets are
-not included in AI requests.
+Chat text is sent to Groq for replies. Completed conversations are saved privately
+by account in Supabase once the chat-history migration is active. Journal widgets
+are not included in AI requests.
 
 ## 6. Enable optional workplace context
 
@@ -45,3 +46,11 @@ includes its allowed fields as background when calling Groq. It is kept out of
 the shared reference library and its citations. Users can edit or clear the
 document from their account. Profile writes check the saved revision to prevent
 overlapping sessions from silently replacing a newer saved profile.
+
+## 7. Enable saved conversations
+
+Run [chat-history.sql](./chat-history.sql) before deploying the chat-history UI.
+The migration creates account-owned conversations and completed turns, with
+row-level security and an idempotent append function that checks the signed-in
+account. Deleting a conversation also deletes its turns. Previously unsaved
+conversations cannot be recovered from the earlier in-memory prototype.

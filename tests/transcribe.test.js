@@ -179,3 +179,59 @@ test('WebM packet duration and cluster timeline are checked independently of dec
   assert.equal((await handle(request({audio:repeatedWebm(360,10)}))).status,415);
   assert.equal((await handle(request({audio:repeatedWebm(720,2)}))).status,200);
 });
+
+function mp4Boxes(start, end, bytes) {
+  const boxes=[];
+  for(let position=start;position<end;){const size=bytes.readUInt32BE(position);boxes.push({type:bytes.toString('ascii',position+4,position+8),start:position,data:position+8,end:position+size});position+=size;}
+  return boxes;
+}
+function mp4Box(type, content) {
+  const header=Buffer.alloc(8);header.writeUInt32BE(8+content.length);header.write(type,4);return Buffer.concat([header,content]);
+}
+function uints(...values) {const result=Buffer.alloc(values.length*4);values.forEach((value,index)=>result.writeUInt32BE(value,index*4));return result;}
+function mp4FixtureParts() {
+  const bytes=recordings.mp4, top=mp4Boxes(0,bytes.length,bytes), moof=top.find(box=>box.type==='moof');
+  const traf=mp4Boxes(moof.data,moof.end,bytes).find(box=>box.type==='traf');
+  const parts=mp4Boxes(traf.data,traf.end,bytes), run=parts.find(box=>box.type==='trun');
+  const count=bytes.readUInt32BE(run.data+4), samples=Array.from({length:count},(_,i)=>({duration:bytes.readUInt32BE(run.data+12+i*8),size:bytes.readUInt32BE(run.data+16+i*8)}));
+  return {bytes,top,moof,parts,run,samples};
+}
+function repeatedMp4(count, durationsConsistent) {
+  const {bytes,moof,parts,run,samples}=mp4FixtureParts();
+  const duration=samples.reduce((sum,sample)=>sum+sample.duration,0);
+  const tfdt=parts.find(box=>box.type==='tfdt');
+  const mfhd=mp4Boxes(moof.data,moof.end,bytes).find(box=>box.type==='mfhd');
+  const fragments=Array.from({length:count},(_,index)=>{
+    const fragment=Buffer.from(bytes.subarray(moof.start));
+    fragment.writeUInt32BE(index+1,mfhd.data+4-moof.start);
+    fragment.writeBigUInt64BE(BigInt(index*(durationsConsistent?duration:samples.length)),tfdt.data+4-moof.start);
+    if(!durationsConsistent) for(let i=0;i<samples.length;i++) fragment.writeUInt32BE(1,run.data+12+i*8-moof.start);
+    return fragment;
+  });
+  return Buffer.concat([bytes.subarray(0,moof.start),...fragments]);
+}
+function conventionalMp4() {
+  const {bytes,top,samples}=mp4FixtureParts();
+  const ftyp=top.find(box=>box.type==='ftyp'), moov=top.find(box=>box.type==='moov'), mdat=top.find(box=>box.type==='mdat');
+  function rebuild(box,offset) {
+    if (box.type==='mvex') return Buffer.alloc(0);
+    if (['moov','trak','mdia','minf','stbl'].includes(box.type)) return mp4Box(box.type,Buffer.concat(mp4Boxes(box.data,box.end,bytes).map(child=>rebuild(child,offset))));
+    if (box.type==='stts') return mp4Box('stts',uints(0,samples.length,...samples.flatMap(sample=>[1,sample.duration])));
+    if (box.type==='stsc') return mp4Box('stsc',uints(0,1,1,samples.length,1));
+    if (box.type==='stsz') return mp4Box('stsz',uints(0,0,samples.length,...samples.map(sample=>sample.size)));
+    if (box.type==='stco') return mp4Box('stco',uints(0,1,offset));
+    return bytes.subarray(box.start,box.end);
+  }
+  const prefix=bytes.subarray(ftyp.start,ftyp.end), movie=rebuild(moov,0);
+  return Buffer.concat([prefix,rebuild(moov,prefix.length+movie.length+8),bytes.subarray(mdat.start,mdat.end)]);
+}
+
+test('MP4 verifies AAC access unit counts against sample timing and media bounds',async()=>{
+  const {calls,handle}=provider();
+  const headers={'Content-Type':'audio/mp4'};
+  for(const audio of [repeatedMp4(250,true),repeatedMp4(250,false)]) assert.equal((await handle(request({audio,headers}))).status,413);
+  assert.equal((await handle(request({audio:repeatedMp4(10,false),headers}))).status,415);
+  assert.ok(calls.every(call=>call.url.endsWith('/auth/v1/user')));
+  for(const audio of [recordings.mp4,repeatedMp4(2,true),conventionalMp4()]) assert.equal((await handle(request({audio,headers}))).status,200);
+  assert.equal((await handle(request({audio:conventionalMp4(),headers:{'Content-Type':'audio/x-m4a'}}))).status,200);
+});

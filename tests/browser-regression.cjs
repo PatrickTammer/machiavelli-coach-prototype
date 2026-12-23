@@ -9,18 +9,36 @@ const fixture = `
   let user = { id: 'fixture-A', email: 'fixture-A@example.test' }, authCallback;
   let initialSessionError = location.search.includes('session-error');
   if (initialSessionError) user = null;
-  const session = () => user ? { user, access_token: 'fixture-token' } : null;
+  const session = () => user ? { user, access_token: 'fixture-token-' + user.id } : null;
   const profiles = new Map(['fixture-A', 'fixture-B'].map(id => [id, {
     workplace_context: {}, onboarding_seen: true, revision: 0
   }]));
   const rows = new Map(['fixture-A', 'fixture-B'].map(id => [id, [{
     id: id + '-note', type: 'Note', title: id + ' journal', content: id + ' private note', created_at: '2026-01-01T00:00:00Z'
   }]]));
+  const chatStorage = 'fixture:chat-history';
+  const readChats = () => JSON.parse(localStorage.getItem(chatStorage) || '{"threads":[],"turns":[]}');
+  const writeChats = value => localStorage.setItem(chatStorage, JSON.stringify(value));
+  function chatTable(table) {
+    const filters = {};
+    const query = {select:()=>query, eq:(key,value)=>{filters[key]=value;return query;}, order:()=>query,
+      range:async (start,end)=>{
+        const records = readChats()[table === 'chat_conversations' ? 'threads' : 'turns'];
+        const matches = records.filter(row=>row.user_id===user?.id && Object.entries(filters).every(([key,value])=>row[key]===value));
+        return {data:matches.slice(start,end+1)};
+      }, delete:()=>({eq:(_key,id)=>({eq:async (_owner,owner)=>{
+        const saved = readChats(); if (owner !== user?.id) return {error:{message:'account mismatch'}};
+        saved.threads=saved.threads.filter(row=>row.id!==id || row.user_id!==owner);
+        saved.turns=saved.turns.filter(row=>row.conversation_id!==id || row.user_id!==owner);writeChats(saved);return {error:null};
+      }})})};
+    return query;
+  }
   const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
   window.qa = {
-    readDelay: 0, readError: false, writeDelay: 0, writeError: false, authError: false, signupDelay: 0, profileDelay: 0,
+    readDelay: 0, readError: false, writeDelay: 0, writeError: false, authError: false, signupDelay: 0, profileDelay: 0, chatWriteError: false,
     change(id) { user = id ? { id, email: id + '@example.test' } : null; authCallback?.('SIGNED_IN', session()); },
-    rows, profiles
+    silentChange(id) { user = {id,email:id+'@example.test'}; },
+    readChats, rows, profiles
   };
   window.supabase = { createClient: () => ({
     auth: {
@@ -30,7 +48,16 @@ const fixture = `
       signInWithPassword: async () => { if (qa.authError) throw new Error('simulated network failure'); qa.change('fixture-A'); return {data:{session:session()}}; },
       signUp: async () => { await pause(qa.signupDelay); return {data:{session:null},error:null}; }
     },
-    from: table => ({
+    rpc: async (name, value) => {
+      if (name !== 'append_chat_turn' || qa.chatWriteError || value.p_owner !== user?.id) return {error:{message:'synthetic chat write failure'}};
+      const saved=readChats();
+      let thread=saved.threads.find(row=>row.id===value.p_conversation && row.user_id===value.p_owner);
+      if (!thread && value.p_create) {thread={id:value.p_conversation,user_id:value.p_owner,title:value.p_title};saved.threads.unshift(thread);}
+      if (!thread) return {error:{message:'chat missing'}};
+      if (!saved.turns.some(row=>row.id===value.p_turn)) saved.turns.push({id:value.p_turn,conversation_id:thread.id,user_id:thread.user_id,user_message:value.p_user,assistant_message:value.p_assistant,sources:value.p_sources,citations:value.p_citations,learning_links:value.p_learning_links});
+      thread.updated_at=new Date().toISOString();writeChats(saved);return {error:null};
+    },
+    from: table => table.startsWith('chat_') ? chatTable(table) : ({
       select: () => ({eq: (_field, owner) => ({
         order: async () => { const value = [...(rows.get(owner) || [])]; await pause(qa.readDelay); return qa.readError ? {error:{message:"synthetic read failure"}} : {data:value}; },
         maybeSingle: async () => {await pause(qa.profileDelay);return {data:profiles.get(owner) || null};}
@@ -73,10 +100,14 @@ async function run() {
   const browser = await chromium.launch({ executablePath, headless: true });
   try {
     const context = await browser.newContext({viewport:{width:1280,height:800}});
+    let chatShouldSucceed = false, sdkBlocked = false, sdkRequests = 0;
+    const chatRequests = [];
     await context.route('**/*', async route => {
       const url = new URL(route.request().url());
       if (url.origin === origin) {
         if (url.pathname === '/api/chat') {
+          chatRequests.push({body:route.request().postDataJSON(),authorization:route.request().headers().authorization});
+          if (chatShouldSucceed) return route.fulfill({status:200,contentType:'application/x-ndjson',body:[{type:'sources',sources:[{number:1,title:'The Operator’s Primer',section:'F1.1',sectionTitle:'Fixture',pageStart:3,pageEnd:3,excerpt:'Fixture evidence.'}]},{type:'delta',text:'Synthetic coaching answer.'},{type:'done',text:'Synthetic coaching answer.',citations:[1],learningLinks:['F1.1']}].map(JSON.stringify).join('\n')+'\n'});
           await new Promise(resolve => setTimeout(resolve, 250));
           return route.fulfill({status:500,contentType:'application/json',body:'{"error":"fixture failure"}'});
         }
@@ -85,7 +116,7 @@ async function run() {
         const contentType = {'.js':'application/javascript','.html':'text/html','.css':'text/css','.png':'image/png','.json':'application/json'}[path.extname(file)] || 'application/octet-stream';
         return route.fulfill({contentType,body:fs.readFileSync(file)});
       }
-      if (url.hostname === 'cdn.jsdelivr.net') return route.fulfill({contentType:'application/javascript',body:fixture});
+      if (url.hostname === 'cdn.jsdelivr.net') {sdkRequests++; if(sdkBlocked) return route.abort('failed'); return route.fulfill({contentType:'application/javascript',body:fixture});}
       if (url.pathname.includes('/rest/v1/')) return route.fulfill({contentType:'application/json',body:'[]'});
       return route.fulfill({status:200,contentType:'text/html',body:''});
     });
@@ -104,6 +135,17 @@ async function run() {
     assert.equal(await page.locator('.app').evaluate(app => app.inert), false);
     assert.equal(await page.evaluate(async () => (await window.MachiavelliAuth.getSession()).userId), 'fixture-A');
     console.log('Recover from initial session rejection: PASS');
+    sdkBlocked = true;
+    await page.goto(origin + '/?session-error');
+    await page.waitForFunction(()=>document.querySelector('#beta-status').textContent.includes('Could not load the Supabase client'));
+    const requestsBeforeRetry = sdkRequests;
+    sdkBlocked = false;
+    await page.locator('#beta-email').fill('fixture@example.test');
+    await page.locator('#beta-password').fill('testpassword');
+    await page.locator('#beta-submit').click();
+    await page.locator('#beta-auth-gate').waitFor({state:'hidden'});
+    assert.equal(sdkRequests, requestsBeforeRetry+1);
+    console.log('Recover from SDK download failure without reloading: PASS');
     await start();
     await nav('journal');
     await page.getByText('fixture-A private note').waitFor();
@@ -280,6 +322,65 @@ async function run() {
     console.log('Short-screen drawer and authentication controls: PASS');
 
     await page.setViewportSize({width:1280,height:800});
+    await start();
+    await nav('situation');
+    await page.locator('#view-situation.active').waitFor();
+    await page.locator('#chat-message').fill('A private unsent chat');
+    const requestsBeforeSwitch=chatRequests.length;
+    await page.evaluate(()=>qa.silentChange('fixture-B'));
+    await page.locator('#send-message').click();
+    await page.waitForFunction(()=>document.querySelector('#chat-status').textContent.includes('account changed'));
+    assert.equal(chatRequests.length,requestsBeforeSwitch);
+    await page.evaluate(()=>qa.change('fixture-B'));
+    assert.doesNotMatch(await page.locator('#chat-body').innerText(),/A private unsent chat/);
+    console.log('Cancel chat when session changes before auth event: PASS');
+    await page.evaluate(()=>qa.change('fixture-A'));
+    await nav('situation'); await page.locator('#view-situation.active').waitFor();
+    chatShouldSucceed=true;
+    await page.locator('#chat-message').fill('My first conversation');
+    await page.locator('#send-message').click();
+    await page.locator('.chat-history-open').filter({hasText:'My first conversation'}).waitFor();
+    await page.waitForFunction(()=>!document.querySelector('#new-chat').disabled);
+    await page.locator('#new-chat').click();
+    await page.evaluate(()=>qa.chatWriteError=true);
+    await page.locator('#chat-message').fill('My second conversation');
+    await page.locator('#send-message').click();
+    await page.locator('#retry-chat-save').waitFor({state:'visible'});
+    await page.waitForFunction(()=>!document.querySelector('#retry-chat-save').disabled);
+    await page.evaluate(()=>qa.chatWriteError=false);
+    await page.locator('#retry-chat-save').click();
+    await page.locator('.chat-history-open').filter({hasText:'My second conversation'}).waitFor();
+    await page.waitForFunction(()=>!document.querySelector('#new-chat').disabled);
+    await page.locator('.chat-history-open').filter({hasText:'My first conversation'}).click();
+    await page.waitForFunction(()=>document.querySelector('#chat-status').textContent.includes('Saved chat opened'));
+    assert.match(await page.locator('#chat-body').innerText(),/My first conversation/);
+    assert.doesNotMatch(await page.locator('#chat-body').innerText(),/My second conversation/);
+    await page.locator('.chat-learning-links a').first().click();
+    await page.locator('#view-lesson.active').waitFor();
+    assert.match(await page.locator('#lesson-meta').innerText(),/F1.1/);
+    await nav('situation'); await page.locator('#view-situation.active').waitFor();
+    await page.locator('#chat-message').fill('A follow-up to the first conversation');
+    await page.locator('#send-message').click();
+    await page.waitForFunction(()=>document.querySelector('#chat-status').textContent.includes('Chat saved')&&!document.querySelector('#new-chat').disabled);
+    assert.equal(chatRequests.at(-1).body.messages[0].content,'My first conversation');
+    await page.reload(); await page.locator('#beta-auth-gate').waitFor({state:'hidden'});
+    await nav('situation'); await page.locator('#view-situation.active').waitFor();
+    await page.locator('.chat-history-open').filter({hasText:'My first conversation'}).click();
+    await page.waitForFunction(()=>document.querySelector('#chat-body').textContent.includes('A follow-up to the first conversation'));
+    assert.equal(await page.locator('.chat-learning-links a').count(),2);
+    await page.evaluate(()=>qa.change('fixture-B'));
+    await nav('situation'); await page.locator('#view-situation.active').waitFor();
+    await page.waitForFunction(()=>document.querySelector('#chat-history-status').textContent.includes('No saved conversations'));
+    assert.equal(await page.locator('.chat-history-open').count(),0);
+    assert.doesNotMatch(await page.locator('#chat-body').innerText(),/My first conversation/);
+    await page.evaluate(()=>qa.change('fixture-A'));
+    await nav('situation'); await page.locator('#view-situation.active').waitFor();
+    await page.getByRole('button',{name:'Delete chat My second conversation'}).waitFor();
+    page.once('dialog',dialog=>dialog.accept());
+    await page.getByRole('button',{name:'Delete chat My second conversation'}).click();
+    await page.getByRole('button',{name:'Delete chat My second conversation'}).waitFor({state:'detached'});
+    assert.equal(await page.evaluate(()=>qa.readChats().threads.some(row=>row.title==='My second conversation')),false);
+    console.log('Saved chat list, retry, reopen, continuation, reload, account isolation, delete and lesson links: PASS');
     await page.goto(origin + '/rag-evaluation.html');
     await page.locator('#beta-auth-gate').waitFor({state:'hidden'});
     assert.equal(await page.evaluate(() => typeof window.MachiavelliAuth.getSession), 'function');

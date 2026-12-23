@@ -9,7 +9,7 @@
   const $ = (s) => document.querySelector(s);
   const form = $('#beta-form'), status = $('#beta-status'), submit = $('#beta-submit'), toggle = $('#beta-toggle');
   let client, user, signUpMode = false, generation = 0, journalRevision = 0, authRevision = 0;
-  let journalRows = [];
+  let journalRows = [], clientLoad = null;
   const pendingWidgets = new Set(), widgetIds = new Map(), pendingRemovals = new Set();
   const setStatus = (message, error = false) => { status.textContent = message; status.style.color = error ? '#9d5148' : '#176b56'; };
   const workspace = $('.app'), chatDrawer = $('#velli-drawer');
@@ -46,9 +46,39 @@
       if (error || !Number.isSafeInteger(data?.revision)) throw new Error('Could not save your workplace context. Please try again.');
       return data.revision;
     },
+    async listChats(owner) {
+      if (!client || user?.id !== owner) throw new Error('Sign in to view saved chats.');
+      return readChatRows(() => client.from('chat_conversations').select('id,title,updated_at').eq('user_id', owner).order('updated_at', {ascending:false}).order('id'));
+    },
+    async readChat(owner, id) {
+      if (!client || user?.id !== owner) throw new Error('Sign in to view saved chats.');
+      return readChatRows(() => client.from('chat_turns').select('id,user_message,assistant_message,sources,citations,learning_links').eq('user_id', owner).eq('conversation_id', id).order('ordinal'));
+    },
+    async appendChat(owner, id, create, title, turn) {
+      if (!client || user?.id !== owner) throw new Error('Sign in to save your chat.');
+      const {error} = await client.rpc('append_chat_turn', {
+        p_owner:owner, p_conversation:id, p_turn:turn.id, p_create:create, p_title:title, p_user:turn.user_message,
+        p_assistant:turn.assistant_message, p_sources:turn.sources, p_citations:turn.citations, p_learning_links:turn.learning_links
+      });
+      if (error) throw new Error('Could not save chat history.');
+    },
+    async deleteChat(owner, id) {
+      if (!client || user?.id !== owner) throw new Error('Sign in to delete saved chats.');
+      const {error} = await client.from('chat_conversations').delete().eq('id', id).eq('user_id', owner);
+      if (error) throw new Error('Could not delete this chat.');
+    },
     refreshJournal: () => loadWidgets(),
     requireSignIn: () => showGate(workspace ? 'Please sign in to chat with Velli.' : 'Please sign in to run the retrieval checks.')
   });
+  async function readChatRows(query) {
+    const rows = [];
+    for (let offset = 0;; offset += 100) {
+      const {data, error} = await query().range(offset, offset + 99);
+      if (error || !Array.isArray(data)) throw new Error('Could not load chat history.');
+      rows.push(...data);
+      if (data.length < 100) return rows;
+    }
+  }
   function showSetup() { $('#beta-title').textContent = 'Beta setup is not finished'; $('#beta-copy').textContent = 'Add your Supabase project URL and anon key in supabase/config.js, then run supabase/schema.sql in the Supabase SQL Editor.'; form.hidden = true; toggle.hidden = true; showGate(''); }
   function setUser(userData) {
     const previousId = user?.id || null;
@@ -202,11 +232,13 @@
   }, true);
   toggle.addEventListener('click', () => { signUpMode=!signUpMode; $('#beta-title').textContent=signUpMode?'Create your beta account':'Your private coaching space'; $('#beta-copy').textContent=signUpMode?'Use your email to create a private account. You may need to confirm it from your inbox.':'Sign in or create an account to continue. Journal widgets are saved to your account.'; submit.textContent=signUpMode?'Create account':'Sign in'; toggle.textContent=signUpMode?'Already have an account? Sign in':'New here? Create an account'; $('#beta-password').autocomplete=signUpMode?'new-password':'current-password'; setStatus(''); });
   form.addEventListener('submit', async (event) => {
-    event.preventDefault(); if (!client || submit.disabled) return;
-    const creating = signUpMode, submittedAuthRevision = authRevision;
+    event.preventDefault(); if (submit.disabled) return;
+    const creating = signUpMode;
     submit.disabled = toggle.disabled = true; setStatus(creating?'Creating account…':'Signing in…');
     const email=$('#beta-email').value.trim(), password=$('#beta-password').value;
     try {
+      await ensureClient();
+      const submittedAuthRevision = authRevision;
       const result = creating ? await client.auth.signUp({email,password,options:{emailRedirectTo:location.origin}}) : await client.auth.signInWithPassword({email,password});
       if (result.error) { setStatus(result.error.message,true); return; }
       if (creating && !result.data.session) { setStatus('Account created. Check your email to confirm, then come back to sign in.'); return; }
@@ -218,26 +250,41 @@
     } catch { setStatus('Could not connect. Check your internet connection and try again.', true); }
     finally { submit.disabled = toggle.disabled = false; }
   });
-  async function init() {
-    const url=window.MACHIAVELLI_SUPABASE_URL, key=window.MACHIAVELLI_SUPABASE_ANON_KEY;
-    if (!url || !key) { showSetup(); return; }
-    const sdk=document.createElement('script'); sdk.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
-    sdk.onload=async () => {
-      const initialRevision = authRevision;
-      try {
-        client = window.supabase.createClient(url,key);
-        client.auth.onAuthStateChange((_event, session) => {
-          authRevision++;
-          setUser(session?.user);
-        });
-        const {data, error} = await client.auth.getSession();
-        if (error) throw error;
-        if (authRevision === initialRevision) setUser(data.session?.user);
-      } catch {
-        if (!user && authRevision === initialRevision) showGate('Could not connect to Supabase. Check the network and try signing in again.');
-      }
-    };
-    sdk.onerror=()=>showGate('Could not load the Supabase client. Check the network and try again.'); document.head.append(sdk);
+  function ensureClient() {
+    if (client) return Promise.resolve(client);
+    if (clientLoad) return clientLoad;
+    const url = window.MACHIAVELLI_SUPABASE_URL, key = window.MACHIAVELLI_SUPABASE_ANON_KEY;
+    if (!url || !key) { showSetup(); return Promise.reject(new Error('Beta setup is incomplete')); }
+    clientLoad = new Promise((resolve, reject) => {
+      const sdk = document.createElement('script');
+      sdk.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+      sdk.onload = () => {
+        const initialRevision = authRevision;
+        try {
+          const connected = window.supabase.createClient(url, key);
+          connected.auth.onAuthStateChange((_event, session) => {
+            authRevision++;
+            setUser(session?.user);
+          });
+          client = connected;
+          resolve(connected);
+          connected.auth.getSession().then(({data, error}) => {
+            if (error) throw error;
+            if (authRevision === initialRevision) setUser(data.session?.user);
+          }).catch(() => {
+            if (!user && authRevision === initialRevision && !submit.disabled) showGate('Could not connect to Supabase. Check the network and try signing in again.');
+          });
+        } catch (error) { sdk.remove(); reject(error); }
+      };
+      sdk.onerror = () => { sdk.remove(); reject(new Error('Could not load the Supabase client')); };
+      document.head.append(sdk);
+    }).finally(() => { clientLoad = null; });
+    return clientLoad;
+  }
+  function init() {
+    ensureClient().catch(() => {
+      if (!client && !form.hidden) showGate('Could not load the Supabase client. Check the network and try again.');
+    });
   }
   init();
 })();
