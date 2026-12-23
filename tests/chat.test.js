@@ -267,7 +267,7 @@ test('a new topic after a Primer summary is retrieved normally and has no mislea
 test('discovery and exploration carry a dialogue forward before showing tailored advice', async () => {
   const conversation = [{ role: 'user', content: 'My manager keeps overlooking me for promotion.' }];
   const turns = [
-    { mode: 'discovery', reflection: 'That sounds frustrating.', question: 'What has happened that makes you feel overlooked?', evidence: ['q1'],
+    { mode: 'discovery', reflection: 'You mentioned that your manager keeps overlooking you for promotion.', question: 'What has happened that makes you feel overlooked?', evidence: ['q1'],
       answer: 'Immediately schedule a meeting with your manager.', next: 'She nominates my peers even though I led a major project.' },
     { mode: 'exploration', reflection: 'That may reflect how she evaluates readiness, or how much visibility each person has.',
       question: 'Has she told you what she expects from someone ready for the next level?', answer: 'Escalate to the director now.',
@@ -285,6 +285,9 @@ test('discovery and exploration carry a dialogue forward before showing tailored
       assert.match(result.reply, /\?$/);
       assert.doesNotMatch(result.reply, /Immediately schedule|Escalate|Reference evidence|could not verify/);
       assert.deepEqual(result.citations, []);
+      if (turn.mode === 'discovery') assert.equal(result.reply, turn.question);
+      if (turn.mode === 'exploration') assert.ok(result.reply.startsWith(turn.reflection));
+      assert.match(payload.messages[0].content, /Do not echo, summarize, or rephrase/);
       conversation.push({ role: 'assistant', content: result.reply }, { role: 'user', content: next });
     } else {
       assert.match(result.reply, /which director can credibly validate/);
@@ -340,5 +343,19 @@ test('verified Primer citations and requested modules include corresponding lear
   for (const [prompt,expected] of [['Summarize the Operator’s Primer.',['path']],['Summarize the Operator’s Primer module 3.',['M3']],['Summarize module 6 of the Primer.',['M6a','M6b']]]) {
     const result=await readChatReply(await overview.handle(request({messages:[{role:'user',content:prompt}]})),()=>{});
     assert.deepEqual(result.learningLinks,expected);
+  }
+});
+
+test('chapter recommendations link to the curriculum chapter named in the checked answer', async () => {
+  const messages = [{role:'user',content:'Which chapter in the Primer discusses difficult stakeholders?'}];
+  for (const [answer,expected] of [
+    ['Chapter 5: Influence & Communication',['M5']],
+    ['Module 7b: Manipulators & Bad Actors: Counter-Protocols',['M7b']],
+    ['The chapter Influence and Communication explains the topic.',['M5']],
+    ['Chapter 6: Negotiation: The Cooperative System',['M6a']],
+    ['Read chapter 5 and module 7b.',['M5','M7b']]
+  ]) {
+    const {handle} = mockProvider({knowledge:[],stream:completion({mode:'direct',answer})});
+    assert.deepEqual((await readChatReply(await handle(request({messages})),()=>{})).learningLinks,expected);
   }
 });
